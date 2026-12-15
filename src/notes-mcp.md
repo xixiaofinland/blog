@@ -149,8 +149,6 @@ A request from outside has to pass two checks:
 
 Each agent gets its own bearer token, one line in a file on the VM. To revoke one, I delete its line. The server rereads the file, so there's no restart. The log records which agent called which tool. It never records the token itself.
 
-(Tokens don't expire by default. I can add an end date to a line if I want one.)
-
 ### Four tools
 
 The agent sees four tools:
