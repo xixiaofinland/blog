@@ -20,6 +20,9 @@
     - [Linear and Logistic Regression](llr.md)
 <!-- AI_NAV_END -->
 
+- [Projects](projects.md)
+  - [Own Your Memory, Rent the Agents](notes-mcp.md)
+
 - [Coding](coding.md)
   - [Rust](rust.md)
     - [Trait](trait.md)
