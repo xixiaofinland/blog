@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What I Learned Trying to Run LTX-Video 2.3 on Apple Silicon | Xi Xiao</title>
+    <meta name="description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:title" content="What I Learned Trying to Run LTX-Video 2.3 on Apple Silicon | Xi Xiao" />
+    <meta property="og:description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:url" content="https://xixiaofinland.com/posts/ltx-apple-silicon/" />
+    <meta property="og:type" content="article" />
+
+    <link rel="alternate" type="application/atom+xml" title="Xi Xiao" href="https://xixiaofinland.com/atom.xml" />
+    <link rel="stylesheet" href="https://xixiaofinland.com/css/site.css?h=dc459be1555cc266813d" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href="https://xixiaofinland.com">Xi Xiao</a>
+      <nav>
+        <a href="https://xixiaofinland.com/posts/" aria-current="page">Posts</a>
+        <a href="https://xixiaofinland.com/books/">Books</a>
+        <a href="https://xixiaofinland.com/notes/">Notes</a>
+        <a href="https://xixiaofinland.com/services/">Services</a>
+      </nav>
+    </header>
+    <main>
+      
+<article>
+  <header class="article-header">
+    <h1>What I Learned Trying to Run LTX-Video 2.3 on Apple Silicon</h1>
+    <p class="meta">
+      <time datetime="2026-05-14">2026-05-14</time>
+      <a href="https://xixiaofinland.com/tags/ai/">#ai</a>
+    </p>
+  </header>
+  <div class="prose"><p>I wanted to learn video generation, picked the <code>fp8</code> version of <a rel="external" href="https://huggingface.co/SulphurAI/Sulphur-2-base">Sulphur 2 Base</a> because it looked like it would fit in RAM, downloaded and set up nearly 80GB of files, and then found out it would not run on my Mac Mini M4 Pro with 64GB of RAM.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>TypeError: Trying to convert Float8_e4m3fn to the MPS backend</span></span>
+<span class="giallo-l"><span>but it does not have support for that dtype.</span></span></code></pre>
+<p>I did not understand the error at first. The code agent had to explain what the message was really telling me. The answer was not encouraging: there was no practical way to make this setup work on my Mac Mini in its current form. But I learned something new from the failure, and that is what I am writing down here.</p>
+<h2 id="the-error">The Error</h2>
+<p>At first, that meant nothing to me. Once I dug into it, the message became clear.</p>
+<p>The problem was not memory, the workflow, or a missing node. The backend itself could not handle the datatype the model was stored in.</p>
+<p>That changed the investigation.</p>
+<h2 id="what-i-dug-into">What I Dug Into</h2>
+<p>I had to separate three things that are easy to blur together:</p>
+<ol>
+<li>file size</li>
+<li>memory pressure</li>
+<li>backend support</li>
+</ol>
+<p>The smaller file was what misled me.</p>
+<p><code>fp8</code> means each model weight uses 8 bits instead of 16. That matters because the model should need less RAM to load and run. The model file is smaller on disk too, but RAM was the part I cared about.</p>
+<table><thead><tr><th>Format</th><th style="text-align: right">Bits</th><th style="text-align: right">Rough size for 22B</th><th>Practical meaning</th></tr></thead><tbody>
+<tr><td><code>bf16</code></td><td style="text-align: right">16</td><td style="text-align: right">~44GB</td><td>Common high-quality model format, but too large here</td></tr>
+<tr><td><code>fp8</code></td><td style="text-align: right">8</td><td style="text-align: right">~22GB</td><td>Smaller float model file, but blocked by MPS dtype support</td></tr>
+<tr><td><code>q4</code></td><td style="text-align: right">4</td><td style="text-align: right">~11GB</td><td>Storage estimate only, would need a supported quantized runtime</td></tr>
+</tbody></table>
+<p>At first glance, that looked like the whole story. The code agent told me <code>fp8</code> should be suitable, with only a small quality drop compared with <code>bf16</code>. So I assumed this smaller model version would be the right fit for my Mac Mini.</p>
+<p>Not quite.</p>
+<p>Apple's GPU path goes through <code>MPS</code>, Metal Performance Shaders. PyTorch uses that backend to talk to the GPU. And <code>MPS</code> does not support <code>Float8_e4m3fn</code>, the <code>fp8</code> dtype this model uses.</p>
+<p>So the real blocker was not "can I fit this model in RAM?" The real blocker was "can this backend even execute this dtype?" In this setup, the answer was no.</p>
+<p>That is a much more useful lesson than a generic "it did not run."</p>
+<h2 id="why-llama-cpp-feels-different">Why Llama.cpp Feels Different</h2>
+<p>This also explained something else.</p>
+<p>Why can I run quantized LLMs on a Mac, but this video model falls over instantly?</p>
+<p>Because the stack is different.</p>
+<p>When I run local LLMs with <code>llama.cpp</code>, I am usually using a converted <code>GGUF</code> file, not the original PyTorch model file.</p>
+<p><code>GGUF</code> is the packaging format used by <code>llama.cpp</code>. It stores the model weights, tokenizer metadata, architecture details, and the quantization format in one file. The model might be <code>Q4_K_M</code>, <code>Q5_K_M</code>, or <code>Q8_0</code>.</p>
+<p>That last one is easy to misread. <code>Q8_0</code> is an 8-bit GGUF quantization format. It stores weights as compact integer-like values with scale factors. It is not the same thing as PyTorch <code>Float8_e4m3fn</code>, the <code>fp8</code> dtype this LTX model uses.</p>
+<p>Same 8 bits. Different meaning.</p>
+<p><code>llama.cpp</code> works on Apple Silicon because its GGUF model files, quantized weight formats, scale factors, and Metal kernels are designed to work together. It uses a different path from the PyTorch <code>MPS</code> <code>fp8</code> path that failed here.</p>
+<p>Video generation has another problem: it is a diffusion model.</p>
+<p>That means it starts from noise and repeatedly denoises toward frames that match the prompt. Each step depends on the previous one. Small numeric errors can accumulate into visible artifacts: flicker, mushy detail, broken motion, or frames that drift away from each other.</p>
+<p>Text models can often tolerate aggressive weight quantization. Video diffusion has less room for that kind of error. Quality is the output.</p>
+<p>With LTX, I was asking PyTorch <code>MPS</code> to execute an <code>fp8</code> model path it does not support. The model never reached a point where I could trade quality for memory or speed. It failed at the dtype boundary.</p>
+<p>So "LLMs run on Mac" does not automatically mean "large video models run on Mac too."</p>
+<p>That assumption did not survive contact with reality.</p>
+<h2 id="the-practical-takeaway">The Practical Takeaway</h2>
+<p>On Mac, compatibility is not just about how much RAM you have. It is about whether the vendor, hardware, runtime, and model format line up.</p>
+<p>On CUDA with NVIDIA H100-class hardware, <code>fp8</code> is a supported compute path. The hardware has FP8 Tensor Cores, and the software stack is built around that feature. Raw <code>fp8</code> model in, supported <code>fp8</code> execution path out.</p>
+<p>On this 64GB Apple Silicon machine, <code>fp8</code> looked like the right size. But size was not enough. The backend could not execute the dtype, so the model format I was holding was not actually runnable in this stack.</p>
+<p>After all this, the next version I would try is something like <a rel="external" href="https://huggingface.co/vantagewithai/Sulphur-2-Base-GGUF">Sulphur 2 Base GGUF</a>. That is closer to the practical path: a quantized model file made for this model family, plus a runtime that knows how to execute that format on Apple Silicon.</p>
+<p>The open question is quality. GGUF versions use <code>Q</code> formats, quantized weights, instead of the <code>fp8</code> float format I tried first. That does not automatically mean the output will look bad. Large diffusion models may tolerate quantization better than I expected.</p>
+<p>Because this machine has 64GB of RAM, I would start with <code>Q8_0</code> if it loads. If it is too slow or too memory-heavy, I would step down to <code>Q6_K</code>, then <code>Q5_K_M</code>, then <code>Q4_K_M</code>.</p>
+<p>The real test is visual: same prompt, same resolution, same frame count, same seed. Then compare <code>Q8_0</code>, <code>Q6_K</code>, and <code>Q4_K_M</code> side by side.</p>
+</div>
+</article>
+
+    </main>
+    <footer class="site-footer">
+      <span>© 2026 Xi Xiao</span>
+      <a href="https://xixiaofinland.com/atom.xml">RSS</a>
+      <a href="https://github.com/xixiaofinland/blog">Source</a>
+    </footer>
+    
+
+  </body>
+</html>

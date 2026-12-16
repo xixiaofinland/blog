@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>End-to-End Regression with scikit-learn (Numeric Features Only) | Xi Xiao</title>
+    <meta name="description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:title" content="End-to-End Regression with scikit-learn (Numeric Features Only) | Xi Xiao" />
+    <meta property="og:description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:url" content="https://xixiaofinland.com/notes/numeric-regression/" />
+    <meta property="og:type" content="article" />
+
+    <link rel="alternate" type="application/atom+xml" title="Xi Xiao" href="https://xixiaofinland.com/atom.xml" />
+    <link rel="stylesheet" href="https://xixiaofinland.com/css/site.css?h=dc459be1555cc266813d" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href="https://xixiaofinland.com">Xi Xiao</a>
+      <nav>
+        <a href="https://xixiaofinland.com/posts/">Posts</a>
+        <a href="https://xixiaofinland.com/books/">Books</a>
+        <a href="https://xixiaofinland.com/notes/" aria-current="page">Notes</a>
+        <a href="https://xixiaofinland.com/services/">Services</a>
+      </nav>
+    </header>
+    <main>
+      
+<article>
+  <header class="article-header">
+    <h1>End-to-End Regression with scikit-learn (Numeric Features Only)</h1>
+    <p class="meta">
+      <time datetime="2026-02-04">2026-02-04</time>
+      <a href="https://xixiaofinland.com/tags/ml/">#ml</a>
+    </p>
+  </header>
+  <div class="prose"><p>This chapter demonstrates a complete regression workflow using <strong>scikit-learn</strong> and the <strong>California Housing dataset</strong>.
+All features in this dataset are numeric, which allows us to focus on the core machine learning pipeline without introducing categorical preprocessing.</p>
+<p>The goal is not to optimize performance aggressively, but to build a <strong>correct, leak-free, and reproducible workflow</strong>.</p>
+<hr />
+<h2 id="load-the-dataset">Load the Dataset</h2>
+<p>We load the California Housing dataset directly from scikit-learn.
+It contains 8 numeric features and one numeric target variable, <code>MedHouseVal</code>.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>data</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> fetch_california_housing</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">as_frame</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">True</span><span>)</span></span>
+<span class="giallo-l"><span>df</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> data</span><span>.</span><span>frame</span><span>.</span><span>copy</span><span>(</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>target_col</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#032F62, #9ECBFF);"> &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">MedHouseVal</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span></span>
+<span class="giallo-l"><span>df</span><span>.</span><span>head</span><span>(</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="train-test-split">Train / Test Split</h2>
+<p>We split the dataset into training and test sets <strong>before any preprocessing</strong>.
+The test set is treated as <em>hands-off</em> until the final evaluation to prevent data leakage.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>train_df</span><span>,</span><span> test_df</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> train_test_split</span><span>(</span></span>
+<span class="giallo-l"><span>    df</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    test_size</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">0.2</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    random_state</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">42</span></span>
+<span class="giallo-l"><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>train_df</span><span>.</span><span>shape</span><span>,</span><span> test_df</span><span>.</span><span>shape</span></span></code></pre>
+<hr />
+<h2 id="separate-features-and-target">Separate Features and Target</h2>
+<p>We separate input features (<code>X</code>) from the target variable (<code>y</code>) for both training and test data.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>X_train</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> train_df</span><span>.</span><span>drop</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">columns</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span>[</span><span>target_col</span><span>]</span><span>)</span></span>
+<span class="giallo-l"><span>y_train</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> train_df</span><span>[</span><span>target_col</span><span>]</span><span>.</span><span>copy</span><span>(</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>X_test</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> test_df</span><span>.</span><span>drop</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">columns</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span>[</span><span>target_col</span><span>]</span><span>)</span></span>
+<span class="giallo-l"><span>y_test</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> test_df</span><span>[</span><span>target_col</span><span>]</span><span>.</span><span>copy</span><span>(</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="numeric-feature-preprocessing">Numeric Feature Preprocessing</h2>
+<p>All features in this dataset are numeric.
+We explicitly list the numeric columns and define a preprocessing pipeline that:</p>
+<ul>
+<li>imputes missing values using the median</li>
+<li>standardizes features using <code>StandardScaler</code></li>
+</ul>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>num_cols</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#005CC5, #79B8FF);"> list</span><span>(</span><span>X_train</span><span>.</span><span>columns</span><span>)</span></span>
+<span class="giallo-l"><span>num_cols</span></span></code></pre><pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>numeric_pipeline</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> Pipeline</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">steps</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span>[</span></span>
+<span class="giallo-l"><span>    (</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">imputer</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> SimpleImputer</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">strategy</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">median</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>)</span><span>,</span></span>
+<span class="giallo-l"><span>    (</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">scaler</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> StandardScaler</span><span>(</span><span>)</span><span>)</span><span>,</span></span>
+<span class="giallo-l"><span>]</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="build-the-full-pipeline">Build the Full Pipeline</h2>
+<p>We choose a <code>RandomForestRegressor</code> as the model and combine it with the preprocessing pipeline.
+Keeping preprocessing and modeling inside a single pipeline ensures consistency across training and evaluation.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>model</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> RandomForestRegressor</span><span>(</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    n_estimators</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">300</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    random_state</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">42</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    n_jobs</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#D73A49, #F97583);">-</span><span style="color: light-dark(#005CC5, #79B8FF);">1</span></span>
+<span class="giallo-l"><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>pipe</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> Pipeline</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">steps</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span>[</span></span>
+<span class="giallo-l"><span>    (</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">prep</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> numeric_pipeline</span><span>)</span><span>,</span></span>
+<span class="giallo-l"><span>    (</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">model</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> model</span><span>)</span><span>,</span></span>
+<span class="giallo-l"><span>]</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">print</span><span>(</span><span>pipe</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="cross-validation-on-the-training-set">Cross-Validation on the Training Set</h2>
+<p>Before touching the test set, we estimate performance using <strong>5-fold cross-validation</strong> on the training data.
+We use <strong>RMSE (Root Mean Squared Error)</strong> as the evaluation metric.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>scores</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> cross_val_score</span><span>(</span></span>
+<span class="giallo-l"><span>    pipe</span><span>,</span></span>
+<span class="giallo-l"><span>    X_train</span><span>,</span></span>
+<span class="giallo-l"><span>    y_train</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    scoring</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">neg_root_mean_squared_error</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    cv</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">5</span></span>
+<span class="giallo-l"><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>rmse</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#D73A49, #F97583);"> -</span><span>scores</span></span>
+<span class="giallo-l"><span>rmse</span><span>.</span><span>mean</span><span>(</span><span>)</span><span>,</span><span> rmse</span><span>.</span><span>std</span><span>(</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="final-evaluation-on-the-test-set">Final Evaluation on the Test Set</h2>
+<p>After cross-validation, we fit the pipeline on the full training set and evaluate once on the test set.
+This provides an unbiased estimate of generalization performance.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>pipe</span><span>.</span><span>fit</span><span>(</span><span>X_train</span><span>,</span><span> y_train</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>y_pred</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> pipe</span><span>.</span><span>predict</span><span>(</span><span>X_test</span><span>)</span></span>
+<span class="giallo-l"><span>test_rmse</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> root_mean_squared_error</span><span>(</span><span>y_test</span><span>,</span><span> y_pred</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>test_rmse</span></span></code></pre>
+<hr />
+<h2 id="interpretation">Interpretation</h2>
+<p>The final test RMSE is approximately <strong>0.50</strong>.</p>
+<p>Since the target variable is measured in <strong>hundreds of thousands of dollars</strong>, this corresponds to an average prediction error of roughly <strong>$50,000</strong>.</p>
+<p>This result is realistic for this dataset and confirms that the workflow is functioning correctly.</p>
+<hr />
+<h2 id="summary">Summary</h2>
+<p>In this chapter we:</p>
+<ul>
+<li>split the data before preprocessing to avoid leakage</li>
+<li>built a numeric-only preprocessing pipeline</li>
+<li>combined preprocessing and modeling using <code>Pipeline</code></li>
+<li>evaluated using cross-validation and a final test set</li>
+</ul>
+<p>This structure serves as a clean foundation for future extensions, such as handling categorical features or experimenting with other models.</p>
+<hr />
+<h2 id="reproducibility">Reproducibility</h2>
+<ul>
+<li>Python ≥ 3.10</li>
+<li>scikit-learn ≥ 1.6.1</li>
+<li>Fixed random seed (<code>random_state=42</code>)</li>
+</ul>
+<hr />
+<p>🔗 <strong>Full runnable notebook:</strong></p>
+<p><a rel="external" href="https://colab.research.google.com/github/xixiaofinland/blog/blob/main/notebooks/numeric_regression.ipynb">▶ Run this notebook on Google Colab</a></p>
+</div>
+</article>
+
+    </main>
+    <footer class="site-footer">
+      <span>© 2026 Xi Xiao</span>
+      <a href="https://xixiaofinland.com/atom.xml">RSS</a>
+      <a href="https://github.com/xixiaofinland/blog">Source</a>
+    </footer>
+    
+
+  </body>
+</html>

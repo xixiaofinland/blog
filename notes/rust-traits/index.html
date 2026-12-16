@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Traits | Xi Xiao</title>
+    <meta name="description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:title" content="Traits | Xi Xiao" />
+    <meta property="og:description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:url" content="https://xixiaofinland.com/notes/rust-traits/" />
+    <meta property="og:type" content="article" />
+
+    <link rel="alternate" type="application/atom+xml" title="Xi Xiao" href="https://xixiaofinland.com/atom.xml" />
+    <link rel="stylesheet" href="https://xixiaofinland.com/css/site.css?h=dc459be1555cc266813d" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href="https://xixiaofinland.com">Xi Xiao</a>
+      <nav>
+        <a href="https://xixiaofinland.com/posts/">Posts</a>
+        <a href="https://xixiaofinland.com/books/">Books</a>
+        <a href="https://xixiaofinland.com/notes/" aria-current="page">Notes</a>
+        <a href="https://xixiaofinland.com/services/">Services</a>
+      </nav>
+    </header>
+    <main>
+      
+<article>
+  <header class="article-header">
+    <h1>Traits</h1>
+    <p class="meta">
+      <time datetime="2025-03-23">2025-03-23</time>
+      <a href="https://xixiaofinland.com/tags/rust/">#rust</a>
+    </p>
+  </header>
+  <div class="prose"><p>Types in Rust are powerful and versatile. Traits define shared behavior that
+multiple types can implement.</p>
+<h3 id="default-implementations">Default implementations</h3>
+<p>Traits in Rust are similar to interfaces in other languages but can also provide
+default implementations for methods.</p>
+<p>Typically, an interface defines method signatures without any implementation. In
+Rust, however, you can supply default method implementations directly within a
+trait.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="rust"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">trait</span><span style="color: light-dark(#6F42C1, #B392F0);"> Greet</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> greet</span><span>(</span><span style="color: light-dark(#D73A49, #F97583);">&amp;</span><span style="color: light-dark(#005CC5, #79B8FF);">self</span><span>)</span><span> {</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> Default implementation</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">        println!</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Hello from the default greeting!</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>;</span></span>
+<span class="giallo-l"><span>    }</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">struct</span><span style="color: light-dark(#6F42C1, #B392F0);"> Person</span><span>;</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">impl</span><span style="color: light-dark(#6F42C1, #B392F0);"> Greet</span><span style="color: light-dark(#D73A49, #F97583);"> for</span><span style="color: light-dark(#6F42C1, #B392F0);"> Person</span><span> {</span><span>}</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> Uses the default implementation</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    let</span><span> person</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#6F42C1, #B392F0);"> Person</span><span>;</span></span>
+<span class="giallo-l"><span>    person</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#6F42C1, #B392F0);">greet</span><span>(</span><span>)</span><span>;</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> Outputs: Hello from the default greeting!</span></span>
+<span class="giallo-l"><span>}</span></span></code></pre>
+<p>We can, of course, override this default behavior like so:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="rust"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">trait</span><span style="color: light-dark(#6F42C1, #B392F0);"> Greet</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> greet</span><span>(</span><span style="color: light-dark(#D73A49, #F97583);">&amp;</span><span style="color: light-dark(#005CC5, #79B8FF);">self</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">        println!</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Hello from the default greeting!</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>;</span></span>
+<span class="giallo-l"><span>    }</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">struct</span><span style="color: light-dark(#6F42C1, #B392F0);"> Person</span><span>;</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6A737D, #6A737D);">//</span><span style="color: light-dark(#6A737D, #6A737D);"> --snip--</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">impl</span><span style="color: light-dark(#6F42C1, #B392F0);"> Greet</span><span style="color: light-dark(#D73A49, #F97583);"> for</span><span style="color: light-dark(#6F42C1, #B392F0);"> Person</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> greet</span><span>(</span><span style="color: light-dark(#D73A49, #F97583);">&amp;</span><span style="color: light-dark(#005CC5, #79B8FF);">self</span><span>)</span><span> {</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> Overwrite the default implementation</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">        println!</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Hello from Person greeting!</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>;</span></span>
+<span class="giallo-l"><span>    }</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    let</span><span> person</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#6F42C1, #B392F0);"> Person</span><span>;</span></span>
+<span class="giallo-l"><span>    person</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#6F42C1, #B392F0);">greet</span><span>(</span><span>)</span><span>;</span><span style="color: light-dark(#6A737D, #6A737D);">  //</span><span style="color: light-dark(#6A737D, #6A737D);"> Outputs: Hello from Person greeting!</span></span>
+<span class="giallo-l"><span>}</span></span></code></pre><h3 id="traits-as-function-parameters-and-return-types">Traits as Function Parameters and Return Types</h3>
+<p>Once the Greet trait is defined, it can be used as a type for function
+parameters and return values:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="rust"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    let</span><span> person</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#6F42C1, #B392F0);"> Person</span><span>;</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">    do_greet</span><span>(</span><span>person</span><span>)</span><span>;</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    let</span><span> returned</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#6F42C1, #B392F0);"> return_greet</span><span>(</span><span>)</span><span>;</span></span>
+<span class="giallo-l"><span>    returned</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#6F42C1, #B392F0);">greet</span><span>(</span><span>)</span><span>;</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> do_greet</span><span>(</span><span>greetable</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#D73A49, #F97583);"> impl</span><span style="color: light-dark(#6F42C1, #B392F0);"> Greet</span><span>)</span><span> {</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> Accepts any type implementing Greet</span></span>
+<span class="giallo-l"><span>    greetable</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#6F42C1, #B392F0);">greet</span><span>(</span><span>)</span><span>;</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> return_greet</span><span>(</span><span>)</span><span style="color: light-dark(#D73A49, #F97583);"> -&gt;</span><span style="color: light-dark(#D73A49, #F97583);"> impl</span><span style="color: light-dark(#6F42C1, #B392F0);"> Greet</span><span> {</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> Returns some type implementing Greet</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">    Person</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#6A737D, #6A737D);">//</span><span style="color: light-dark(#6A737D, #6A737D);"> --snip--</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">struct</span><span style="color: light-dark(#6F42C1, #B392F0);"> Person</span><span>;</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">impl</span><span style="color: light-dark(#6F42C1, #B392F0);"> Greet</span><span style="color: light-dark(#D73A49, #F97583);"> for</span><span style="color: light-dark(#6F42C1, #B392F0);"> Person</span><span> {</span><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">trait</span><span style="color: light-dark(#6F42C1, #B392F0);"> Greet</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> greet</span><span>(</span><span style="color: light-dark(#D73A49, #F97583);">&amp;</span><span style="color: light-dark(#005CC5, #79B8FF);">self</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">        println!</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Hello, greeting!</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>;</span></span>
+<span class="giallo-l"><span>    }</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span></code></pre>
+<p>When reading more and more Rust code, we see that experienced Rust developers
+frequently use standard library traits. Rust provides common traits as both
+guidelines and best practices. This not only helps us learn Rust but also
+provide great references when programming in other languages.</p>
+<p>In the following section, let's have a look at the out-of-box common traits!</p>
+</div>
+</article>
+
+    </main>
+    <footer class="site-footer">
+      <span>© 2026 Xi Xiao</span>
+      <a href="https://xixiaofinland.com/atom.xml">RSS</a>
+      <a href="https://github.com/xixiaofinland/blog">Source</a>
+    </footer>
+    
+
+  </body>
+</html>

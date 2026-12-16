@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Single Project to Workspace | Xi Xiao</title>
+    <meta name="description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:title" content="Single Project to Workspace | Xi Xiao" />
+    <meta property="og:description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:url" content="https://xixiaofinland.com/notes/cargo-workspace/" />
+    <meta property="og:type" content="article" />
+
+    <link rel="alternate" type="application/atom+xml" title="Xi Xiao" href="https://xixiaofinland.com/atom.xml" />
+    <link rel="stylesheet" href="https://xixiaofinland.com/css/site.css?h=dc459be1555cc266813d" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href="https://xixiaofinland.com">Xi Xiao</a>
+      <nav>
+        <a href="https://xixiaofinland.com/posts/">Posts</a>
+        <a href="https://xixiaofinland.com/books/">Books</a>
+        <a href="https://xixiaofinland.com/notes/" aria-current="page">Notes</a>
+        <a href="https://xixiaofinland.com/services/">Services</a>
+      </nav>
+    </header>
+    <main>
+      
+<article>
+  <header class="article-header">
+    <h1>Single Project to Workspace</h1>
+    <p class="meta">
+      <time datetime="2025-04-25">2025-04-25</time>
+      <a href="https://xixiaofinland.com/tags/rust/">#rust</a>
+    </p>
+  </header>
+  <div class="prose"><p>As you build projects in Rust, it's natural to start simple: a binary
+(src/main.rs) or a library (src/lib.rs) sitting neatly in a single Cargo
+project. But as your ideas grow, your project can benefit from a little more
+structure.</p>
+<p>In this chapter, we'll walk through the journey of evolving a simple Rust project
+into a workspace. We'll see why you might want to do it, what changes are
+involved, and what benefits you gain along the way. If you're curious about the
+"next step" in organizing your Rust code, this is for you!</p>
+<h2 id="the-starting-point-one-project-one-crate">The Starting Point: One Project, One Crate</h2>
+<p>Let's imagine you begin with a simple library and binary combined in one project:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>my-project/</span></span>
+<span class="giallo-l"><span>|- Cargo.toml</span></span>
+<span class="giallo-l"><span>|- src/</span></span>
+<span class="giallo-l"><span>   |- lib.rs</span></span>
+<span class="giallo-l"><span>   |- main.rs</span></span></code></pre>
+<p>The <code>Cargo.toml</code> declares both a library and a binary:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>[package]</span></span>
+<span class="giallo-l"><span>name = &quot;my-project&quot;</span></span>
+<span class="giallo-l"><span>version = &quot;0.1.0&quot;</span></span>
+<span class="giallo-l"><span>edition = &quot;2021&quot;</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>[dependencies]</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>[lib]</span></span>
+<span class="giallo-l"><span>path = &quot;src/lib.rs&quot;</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>[[bin]]</span></span>
+<span class="giallo-l"><span>name = &quot;my-project&quot;</span></span>
+<span class="giallo-l"><span>path = &quot;src/main.rs&quot;</span></span>
+<span class="giallo-l"></span></code></pre>
+<p>You don't even need the <code>[lib]</code> and <code>[[bin]]</code> sections if you don't overwrite
+the default settings in the sample above as the name is identical to the project
+name.</p>
+<p>This works beautifully for small programs. You can define reusable code in
+<code>lib.rs,</code> and build your CLI, server, or app in <code>main.rs,</code> calling into the library.</p>
+<p>But what if you want to:</p>
+<ul>
+<li>Add another binary (e.g., a CLI tool and a server)?</li>
+<li>Create internal libraries that aren't part of the public API?</li>
+</ul>
+<p>You surely can still put all logic into the lib crate but how about separating
+concerns more cleanly across crates? That's where workspaces shine!</p>
+<h2 id="moving-to-a-workspace">Moving to a Workspace</h2>
+<p>A Cargo workspace is a way to manage multiple related crates together. Think of
+it like a "super-project" that coordinates building, testing, and managing
+dependencies across multiple packages.</p>
+<p>Let's transform our project step-by-step.</p>
+<h3 id="create-a-cargo-toml-for-the-workspace">Create a Cargo.toml for the workspace</h3>
+<p>Move the existing <code>Cargo.toml</code> into a new my-project/ sub-folder. Then, create a top-level <code>Cargo.toml</code>:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>[workspace]</span></span>
+<span class="giallo-l"><span>members = [</span></span>
+<span class="giallo-l"><span>    &quot;crates/my-project-lib&quot;,</span></span>
+<span class="giallo-l"><span>    &quot;crates/my-project-cli&quot;,</span></span>
+<span class="giallo-l"><span>]</span></span>
+<span class="giallo-l"></span></code></pre>
+<p>The members list tells Cargo which packages belong to the workspace.</p>
+<h3 id="split-the-code-into-crates">Split the code into crates</h3>
+<p>We'll create two crates inside a new crates/ directory as implied in the above
+workspace <code>Cargo.toml</code>.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>my-project/</span></span>
+<span class="giallo-l"><span>|- Cargo.toml (workspace)</span></span>
+<span class="giallo-l"><span>|- crates/</span></span>
+<span class="giallo-l"><span>   |- my-project-lib/</span></span>
+<span class="giallo-l"><span>      |- Cargo.toml</span></span>
+<span class="giallo-l"><span>      |- src/</span></span>
+<span class="giallo-l"><span>         |- lib.rs</span></span>
+<span class="giallo-l"><span>   |- my-project-cli/</span></span>
+<span class="giallo-l"><span>      |- Cargo.toml</span></span>
+<span class="giallo-l"><span>      |- src/</span></span>
+<span class="giallo-l"><span>         |- main.rs</span></span></code></pre>
+<p><code>my-project-lib</code> will hold the reusable library code, while <code>my-project-cli</code> will be
+a binary crate depending on my-project-lib.</p>
+<h3 id="update-the-crate-dependencies">Update the crate dependencies</h3>
+<p>In <code>crates/my-project-cli/Cargo.toml</code>:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>[package]</span></span>
+<span class="giallo-l"><span>name = &quot;my-project-cli&quot;</span></span>
+<span class="giallo-l"><span>version = &quot;0.1.0&quot;</span></span>
+<span class="giallo-l"><span>edition = &quot;2024&quot;</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>[dependencies]</span></span>
+<span class="giallo-l"><span>my-project-lib = { path = &quot;../my-project-lib&quot; }</span></span></code></pre>
+<p>Now your CLI crate can call into the library just like before. Spend some time
+to put the code and tests into the corresponding crate. It's a good brain
+excercise, with the help of <code>cargo build --workspace</code>, to define the clear crate
+bundary which might not be the case before.</p>
+<h2 id="why-bother">Why Bother?</h2>
+<p>At first, moving to a workspace might feel like extra overhead. But it brings
+powerful benefits, even for relatively small projects:</p>
+<ul>
+<li>Clear Separation of Concerns: Each crate focuses on a specific task. Your codebase becomes easier to understand and maintain.</li>
+<li>Faster Builds: Cargo can rebuild only the crates that changed, rather than the entire project.</li>
+<li>Multiple Binaries: You can easily add more binaries (tools, servers, utilities) alongside your main app.</li>
+<li>Internal Libraries: Share code across multiple binaries without publishing it externally.</li>
+<li>Testing in Isolation: You can run cargo test per-crate to get faster, more focused feedback.</li>
+<li>Ready for Growth: When you eventually want to split parts into separate published crates (on crates.io) or keep internal libraries private, you're already halfway there.</li>
+</ul>
+<p>In short, workspaces help your project scale without becoming messy.</p>
+<h2 id="a-natural-evolution">A Natural Evolution</h2>
+<p>You don't have to start with a workspace when writing your first Rust project.
+But when your project grows just a little—adding a second binary, needing some
+internal shared code—workspaces offer a clean and powerful way to stay
+organized.</p>
+<p>The best part? Moving to a workspace is an incremental change. You can migrate a
+project in stages, and Rust's tooling (Cargo) makes it smooth.</p>
+<p>If you're curious, give it a try on your next project! You'll gain both clarity
+and flexibility. In this small CLI project of mine:
+<a rel="external" href="https://github.com/xixiaofinland/jirun/tree/a0af5d6f76301ff278fac61a4f84e3c497730303">jirun</a>,
+I have transferred it into workspace style to prepare for growing :)!</p>
+</div>
+</article>
+
+    </main>
+    <footer class="site-footer">
+      <span>© 2026 Xi Xiao</span>
+      <a href="https://xixiaofinland.com/atom.xml">RSS</a>
+      <a href="https://github.com/xixiaofinland/blog">Source</a>
+    </footer>
+    
+
+  </body>
+</html>

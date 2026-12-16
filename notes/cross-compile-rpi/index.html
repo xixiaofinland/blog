@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cross-Compiling ZeroClaw for Raspberry Pi on NixOS | Xi Xiao</title>
+    <meta name="description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:title" content="Cross-Compiling ZeroClaw for Raspberry Pi on NixOS | Xi Xiao" />
+    <meta property="og:description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:url" content="https://xixiaofinland.com/notes/cross-compile-rpi/" />
+    <meta property="og:type" content="article" />
+
+    <link rel="alternate" type="application/atom+xml" title="Xi Xiao" href="https://xixiaofinland.com/atom.xml" />
+    <link rel="stylesheet" href="https://xixiaofinland.com/css/site.css?h=dc459be1555cc266813d" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href="https://xixiaofinland.com">Xi Xiao</a>
+      <nav>
+        <a href="https://xixiaofinland.com/posts/">Posts</a>
+        <a href="https://xixiaofinland.com/books/">Books</a>
+        <a href="https://xixiaofinland.com/notes/" aria-current="page">Notes</a>
+        <a href="https://xixiaofinland.com/services/">Services</a>
+      </nav>
+    </header>
+    <main>
+      
+<article>
+  <header class="article-header">
+    <h1>Cross-Compiling ZeroClaw for Raspberry Pi on NixOS</h1>
+    <p class="meta">
+      <time datetime="2026-02-19">2026-02-19</time>
+      <a href="https://xixiaofinland.com/tags/rust/">#rust</a>
+      <a href="https://xixiaofinland.com/tags/nix/">#nix</a>
+    </p>
+  </header>
+  <div class="prose"><p><em>2026-02-19</em></p>
+<p>I have <a rel="external" href="https://github.com/zeroclaw-labs/zeroclaw">zeroclaw</a> that I wanted to run on a Raspberry Pi
+5 (Ubuntu 24.04 LTS, aarch64). My development machine is a NixOS x86_64 desktop.
+The goal: compile on the desktop, deploy to the Pi—without touching the Pi's
+package manager or installing a Rust toolchain there.</p>
+<p>This post documents how I got it working using a Nix <strong>devShell</strong>, and the
+several issues that came up along the way.</p>
+<hr />
+<h2 id="the-plan-devshell-not-a-nix-derivation">The Plan: devShell, not a Nix derivation</h2>
+<p>The first design decision was <em>how</em> to drive the cross-compilation inside Nix.
+Two options exist:</p>
+<ul>
+<li><strong>Nix derivation/package</strong> — let Nix build and manage the output as a store
+path.</li>
+<li><strong>devShell</strong> — enter a shell that has the cross-toolchain on <code>PATH</code> and run
+<code>cargo build</code> manually.</li>
+</ul>
+<p>I chose the devShell approach. zeroclaw is not a Nix-managed package, it lives
+at <code>~/zeroclaw/</code> as a normal checkout. I just needed the right compiler
+environment available when I ran <code>cargo build</code>.</p>
+<hr />
+<h2 id="setting-up-the-devshell">Setting Up the devShell</h2>
+<p>I added a <code>zeroclaw-cross</code> entry to the <code>devShells</code> output in <code>flake.nix</code>. The
+key ingredients:</p>
+<ul>
+<li><code>pkgsCross</code> instantiated for <code>aarch64-multiplatform</code> via
+<code>lib.systems.examples.aarch64-multiplatform</code></li>
+<li><code>rust-overlay</code> overlays threaded through so <code>rust-bin.stable."1.92.0"</code> (the
+version pinned in zeroclaw's <code>rust-toolchain.toml</code>) is available</li>
+<li>The aarch64 GCC cross-toolchain from <code>pkgsCross.stdenv.cc</code></li>
+<li><code>openssl</code> and <code>postgresql</code> from <code>pkgsCross.pkgsStatic</code> for static linking</li>
+</ul>
+<p>The relevant env vars exposed in the shell:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="nix"><span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;"> =</span></span>
+<span class="giallo-l"><span style="color: light-dark(#032F62, #9ECBFF);">  &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">${</span><span style="color: light-dark(#005CC5, #79B8FF);">pkgsCross</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#005CC5, #79B8FF);">stdenv</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#005CC5, #79B8FF);">cc</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">/bin/aarch64-unknown-linux-gnu-gcc</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;">;</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">CC_aarch64_unknown_linux_gnu</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;"> =</span></span>
+<span class="giallo-l"><span style="color: light-dark(#032F62, #9ECBFF);">  &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">${</span><span style="color: light-dark(#005CC5, #79B8FF);">pkgsCross</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#005CC5, #79B8FF);">stdenv</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#005CC5, #79B8FF);">cc</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">/bin/aarch64-unknown-linux-gnu-gcc</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;">;</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">CXX_aarch64_unknown_linux_gnu</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;"> =</span></span>
+<span class="giallo-l"><span style="color: light-dark(#032F62, #9ECBFF);">  &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">${</span><span style="color: light-dark(#005CC5, #79B8FF);">pkgsCross</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#005CC5, #79B8FF);">stdenv</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#005CC5, #79B8FF);">cc</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">/bin/aarch64-unknown-linux-gnu-g++</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;">;</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">AR_aarch64_unknown_linux_gnu</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;"> =</span></span>
+<span class="giallo-l"><span style="color: light-dark(#032F62, #9ECBFF);">  &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">${</span><span style="color: light-dark(#005CC5, #79B8FF);">pkgsCross</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#005CC5, #79B8FF);">stdenv</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#005CC5, #79B8FF);">cc</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">/bin/aarch64-unknown-linux-gnu-ar</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;">;</span></span></code></pre>
+<p>Because <code>forAllSystems</code> in my flake only covers <code>x86_64-linux</code> and
+<code>x86_64-darwin</code>, the shell was added outside that helper using a <code>//</code> merge on
+the <code>devShells</code> output:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="nix"><span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">devShells</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;"> =</span><span style="color: light-dark(#E36209, #FFAB70);"> forAllSystems</span><span> (</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span>)</span><span style="color: light-dark(#D73A49, #F97583);"> //</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#032F62, #9ECBFF);">  &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">x86_64-linux</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#E36209, #FFAB70);"> devShells</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">x86_64-linux</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#D73A49, #F97583);"> //</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">    zeroclaw-cross</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#E36209, #FFAB70);"> pkgs</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span style="color: light-dark(#E36209, #FFAB70);">mkShell</span><span> {</span><span> .</span><span>.</span><span>.</span><span> }</span><span>;</span></span>
+<span class="giallo-l"><span>  }</span><span>;</span></span>
+<span class="giallo-l"><span>}</span><span style="color: light-dark(#B31D28, #FDAEB7);font-style: italic;">;</span></span></code></pre>
+<p>the full flake.nix is <a rel="external" href="https://github.com/xixiaofinland/dotfiles-nix/blob/f643acbd8df60065689e2380f5684f15e015e82b/flake.nix#L391">here</a>.</p>
+<p>Then entering the shell and building is just:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">nix</span><span style="color: light-dark(#032F62, #9ECBFF);"> develop</span><span style="color: light-dark(#032F62, #9ECBFF);"> .#zeroclaw-cross</span></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">cd</span><span style="color: light-dark(#032F62, #9ECBFF);"> ~/zeroclaw</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">cargo</span><span style="color: light-dark(#032F62, #9ECBFF);"> build</span><span style="color: light-dark(#005CC5, #79B8FF);"> -</span><span style="color: light-dark(#005CC5, #79B8FF);">-release</span><span style="color: light-dark(#005CC5, #79B8FF);"> -</span><span style="color: light-dark(#005CC5, #79B8FF);">-target</span><span style="color: light-dark(#032F62, #9ECBFF);"> aarch64-unknown-linux-gnu</span></span></code></pre>
+<hr />
+<h2 id="issue-1-c-crates-ignoring-the-cross-compiler">Issue 1: C crates ignoring the cross-compiler</h2>
+<p>The first build attempt failed midway with ARM assembly errors inside <code>blake3</code>
+and <code>aws-lc-sys</code>. The error looked roughly like:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>error: unknown directive</span></span>
+<span class="giallo-l"><span>  .arch armv8-a</span></span></code></pre>
+<p>This is the classic sign that the <strong>C compiler used by the <code>cc</code> crate is the
+host <code>gcc</code></strong>, not the cross <code>gcc</code>. Setting only
+<code>CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER</code> is not enough. That variable
+tells Cargo which linker to use for the final link step, but crates that compile
+C/C++/asm via the <code>cc</code> crate look at a different set of env vars:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>CC_aarch64_unknown_linux_gnu</span></span>
+<span class="giallo-l"><span>CXX_aarch64_unknown_linux_gnu</span></span>
+<span class="giallo-l"><span>AR_aarch64_unknown_linux_gnu</span></span></code></pre>
+<p>Adding all four variables to the devShell fixed the issue. The build then
+completed in about 3.5 minutes.</p>
+<hr />
+<h2 id="issue-2-binary-hardcoded-to-the-nix-store-interpreter">Issue 2: Binary hardcoded to the Nix store interpreter</h2>
+<p>With the binary built, I copied it to the Pi:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">scp</span><span style="color: light-dark(#032F62, #9ECBFF);"> ~/zeroclaw/target/aarch64-unknown-linux-gnu/release/zeroclaw</span><span style="color: light-dark(#005CC5, #79B8FF);"> \</span></span>
+<span class="giallo-l"><span style="color: light-dark(#032F62, #9ECBFF);">    ubuntu@192.168.1.109:~/.cargo/bin/zeroclaw</span></span></code></pre>
+<p>Running it on the Pi gave:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>bash: /home/ubuntu/.cargo/bin/zeroclaw: cannot execute: required file not found</span></span></code></pre>
+<p>Checking the ELF interpreter with <code>readelf</code> revealed the problem:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>[Requesting program interpreter: /nix/store/ghvpbda663vmf62g22d9y47z55yh43xn-glibc-aarch64-unknown-linux-gnu-2.42-47/lib/ld-linux-aarch64.so.1]</span></span></code></pre>
+<p>The binary was built against the <strong>Nix glibc</strong>, so its dynamic linker path
+points into <code>/nix/store/</code>—a path that simply doesn't exist on Ubuntu. The fix is
+<code>patchelf</code>, which rewrites the ELF header in-place:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">nix</span><span style="color: light-dark(#032F62, #9ECBFF);"> shell</span><span style="color: light-dark(#032F62, #9ECBFF);"> nixpkgs#patchelf</span><span style="color: light-dark(#005CC5, #79B8FF);"> -</span><span style="color: light-dark(#005CC5, #79B8FF);">-</span><span style="color: light-dark(#032F62, #9ECBFF);"> patchelf</span><span style="color: light-dark(#005CC5, #79B8FF);"> \</span></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">  -</span><span style="color: light-dark(#005CC5, #79B8FF);">-set-interpreter</span><span style="color: light-dark(#032F62, #9ECBFF);"> /lib/ld-linux-aarch64.so.1</span><span style="color: light-dark(#005CC5, #79B8FF);"> \</span></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">  -</span><span style="color: light-dark(#005CC5, #79B8FF);">-set-rpath</span><span style="color: light-dark(#032F62, #9ECBFF);"> &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#005CC5, #79B8FF);"> \</span></span>
+<span class="giallo-l"><span style="color: light-dark(#032F62, #9ECBFF);">  ~/zeroclaw/target/aarch64-unknown-linux-gnu/release/zeroclaw</span></span></code></pre>
+<p>After patching, <code>readelf -l</code> showed the standard Ubuntu interpreter path, and
+the binary ran on the Pi straight away:</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="plain"><span class="giallo-l"><span>$ zeroclaw --version</span></span>
+<span class="giallo-l"><span>zeroclaw 0.1.0</span></span></code></pre>
+<hr />
+<h2 id="summary">Summary</h2>
+<p>The full flow that worked:</p>
+<ol>
+<li>Add a <code>zeroclaw-cross</code> devShell to <code>flake.nix</code> with <code>pkgsCross</code> for
+<code>aarch64-multiplatform</code> and all four cross-compiler env vars set.</li>
+<li>Enter the shell and run <code>cargo build --release --target aarch64-unknown-linux-gnu</code> inside the project directory.</li>
+<li>Patch the ELF interpreter with <code>patchelf --set-interpreter /lib/ld-linux-aarch64.so.1</code>.</li>
+<li><code>scp</code> the patched binary to the Pi.</li>
+</ol>
+<p>Two non-obvious gotchas to keep in mind:</p>
+<ul>
+<li>The <code>cc</code> crate uses <code>CC_&lt;target&gt;</code> / <code>CXX_&lt;target&gt;</code> / <code>AR_&lt;target&gt;</code>, not the
+Cargo linker variable—you need all of them for crates with C/asm code.</li>
+<li>Nix-built binaries embed the Nix store path as the ELF interpreter. Always
+<code>patchelf</code> before deploying to a non-Nix system.</li>
+</ul>
+</div>
+</article>
+
+    </main>
+    <footer class="site-footer">
+      <span>© 2026 Xi Xiao</span>
+      <a href="https://xixiaofinland.com/atom.xml">RSS</a>
+      <a href="https://github.com/xixiaofinland/blog">Source</a>
+    </footer>
+    
+
+  </body>
+</html>

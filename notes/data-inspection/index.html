@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inspecting the California Housing Dataset (Before Preprocessing) | Xi Xiao</title>
+    <meta name="description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:title" content="Inspecting the California Housing Dataset (Before Preprocessing) | Xi Xiao" />
+    <meta property="og:description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:url" content="https://xixiaofinland.com/notes/data-inspection/" />
+    <meta property="og:type" content="article" />
+
+    <link rel="alternate" type="application/atom+xml" title="Xi Xiao" href="https://xixiaofinland.com/atom.xml" />
+    <link rel="stylesheet" href="https://xixiaofinland.com/css/site.css?h=dc459be1555cc266813d" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href="https://xixiaofinland.com">Xi Xiao</a>
+      <nav>
+        <a href="https://xixiaofinland.com/posts/">Posts</a>
+        <a href="https://xixiaofinland.com/books/">Books</a>
+        <a href="https://xixiaofinland.com/notes/" aria-current="page">Notes</a>
+        <a href="https://xixiaofinland.com/services/">Services</a>
+      </nav>
+    </header>
+    <main>
+      
+<article>
+  <header class="article-header">
+    <h1>Inspecting the California Housing Dataset (Before Preprocessing)</h1>
+    <p class="meta">
+      <time datetime="2026-02-09">2026-02-09</time>
+      <a href="https://xixiaofinland.com/tags/ml/">#ml</a>
+    </p>
+  </header>
+  <div class="prose"><p>Before any preprocessing or modeling, we should first <strong>understand the raw dataset</strong>: its structure, data types, missing values, and basic statistical properties.
+This step prevents silent bugs and informs correct preprocessing decisions later.</p>
+<hr />
+<h2 id="load-the-dataset">Load the Dataset</h2>
+<p>We download and load the California Housing dataset from Géron’s public repository.
+The dataset is cached locally to avoid repeated downloads.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> pathlib</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> Path</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">import</span><span> pandas</span><span style="color: light-dark(#D73A49, #F97583);"> as</span><span> pd</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">import</span><span> tarfile</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">import</span><span> urllib</span><span>.</span><span>request</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">def</span><span style="color: light-dark(#6F42C1, #B392F0);"> load_housing_data</span><span>(</span><span>)</span><span>:</span></span>
+<span class="giallo-l"><span>    tarball_path</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> Path</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">datasets/housing.tgz</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    if</span><span style="color: light-dark(#D73A49, #F97583);"> not</span><span> tarball_path</span><span>.</span><span>is_file</span><span>(</span><span>)</span><span>:</span></span>
+<span class="giallo-l"><span>        Path</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">datasets</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>.</span><span>mkdir</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">parents</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">True</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> exist_ok</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">True</span><span>)</span></span>
+<span class="giallo-l"><span>        url</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#032F62, #9ECBFF);"> &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">https://github.com/ageron/data/raw/main/housing.tgz</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span></span>
+<span class="giallo-l"><span>        urllib</span><span>.</span><span>request</span><span>.</span><span>urlretrieve</span><span>(</span><span>url</span><span>,</span><span> tarball_path</span><span>)</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">        with</span><span> tarfile</span><span>.</span><span>open</span><span>(</span><span>tarball_path</span><span>)</span><span style="color: light-dark(#D73A49, #F97583);"> as</span><span> housing_tarball</span><span>:</span></span>
+<span class="giallo-l"><span>            housing_tarball</span><span>.</span><span>extractall</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">path</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">datasets</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> filter</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">data</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    return</span><span> pd</span><span>.</span><span>read_csv</span><span>(</span><span>Path</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">datasets/housing/housing.csv</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>housing_full</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> load_housing_data</span><span>(</span><span>)</span></span>
+<span class="giallo-l"><span>housing_full</span><span>.</span><span>shape</span><span>,</span><span> housing_full</span><span>.</span><span>head</span><span>(</span><span>)</span></span></code></pre>
+<p>This gives us a first look at:</p>
+<ul>
+<li>dataset size (rows × columns)</li>
+<li>feature names</li>
+<li>rough value ranges</li>
+</ul>
+<hr />
+<h2 id="dataset-structure-and-data-types">Dataset Structure and Data Types</h2>
+<p>We inspect column types and missing-value counts.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>housing_full</span><span>.</span><span>info</span><span>(</span><span>)</span></span></code></pre>
+<p>This step answers:</p>
+<ul>
+<li>which features are numeric vs categorical</li>
+<li>whether any columns have missing values</li>
+<li>whether dtypes are suitable for downstream pipelines</li>
+</ul>
+<hr />
+<h2 id="descriptive-statistics-numeric-features">Descriptive Statistics (Numeric Features)</h2>
+<p>We compute summary statistics for numeric columns.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>housing_full</span><span>.</span><span>describe</span><span>(</span><span>)</span></span></code></pre>
+<p>From this, we can quickly spot:</p>
+<ul>
+<li>skewed distributions (mean vs median)</li>
+<li>extreme min/max values (potential outliers)</li>
+<li>scale differences across features</li>
+</ul>
+<hr />
+<h2 id="categorical-feature-distribution">Categorical Feature Distribution</h2>
+<p>The dataset contains one categorical feature: <code>ocean_proximity</code>.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>housing_full</span><span>[</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">ocean_proximity</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>]</span><span>.</span><span>value_counts</span><span>(</span><span>)</span></span></code></pre>
+<p>This reveals:</p>
+<ul>
+<li>category balance</li>
+<li>whether rare categories exist</li>
+<li>whether one-hot encoding is appropriate</li>
+</ul>
+<hr />
+<h2 id="missing-value-analysis-counts">Missing Value Analysis (Counts)</h2>
+<p>We check how many values are missing in each column.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>housing_full</span><span>.</span><span>isna</span><span>(</span><span>)</span><span>.</span><span>sum</span><span>(</span><span>)</span><span>.</span><span>sort_values</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">ascending</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">False</span><span>)</span><span>.</span><span>head</span><span>(</span><span style="color: light-dark(#005CC5, #79B8FF);">20</span><span>)</span></span></code></pre>
+<p>This helps decide:</p>
+<ul>
+<li>which features require imputation</li>
+<li>whether any columns might be dropped entirely</li>
+</ul>
+<hr />
+<h2 id="missing-value-analysis-ratios">Missing Value Analysis (Ratios)</h2>
+<p>Absolute counts can be misleading, so we also inspect missing-value ratios.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>housing_full</span><span>.</span><span>isna</span><span>(</span><span>)</span><span>.</span><span>mean</span><span>(</span><span>)</span><span>.</span><span>sort_values</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">ascending</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">False</span><span>)</span><span>.</span><span>head</span><span>(</span><span style="color: light-dark(#005CC5, #79B8FF);">20</span><span>)</span></span></code></pre>
+<p>As a rule of thumb:</p>
+<ul>
+<li>features with very high missing ratios deserve scrutiny</li>
+<li>low ratios are usually safe for median or mode imputation</li>
+</ul>
+<hr />
+<h2 id="correlation-with-target-variable">Correlation with Target Variable</h2>
+<p>We compute correlations for numeric features and focus on the target variable.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>num_df</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> housing_full</span><span>.</span><span>select_dtypes</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">include</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">number</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>corr</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> num_df</span><span>.</span><span>corr</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">numeric_only</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">True</span><span>)</span></span>
+<span class="giallo-l"><span>corr</span><span>[</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">median_house_value</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>]</span><span>.</span><span>sort_values</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">ascending</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">False</span><span>)</span></span></code></pre>
+<p>This provides a <strong>quick signal check</strong>:</p>
+<ul>
+<li>which features are strongly correlated with the target</li>
+<li>which features may be redundant or weak predictors</li>
+</ul>
+<p>Correlation is not causation, but it is a useful early filter.</p>
+<hr />
+<h2 id="summary">Summary</h2>
+<p>In this section we:</p>
+<ul>
+<li>inspected dataset shape and schema</li>
+<li>identified numeric and categorical features</li>
+<li>analyzed missing values</li>
+<li>examined basic statistical properties</li>
+<li>checked correlations with the target variable</li>
+</ul>
+<p>With this understanding, we are now ready to design <strong>correct and informed preprocessing pipelines</strong> without guessing.</p>
+<p>🔗 <strong>Full runnable notebook:</strong></p>
+<p><a rel="external" href="https://colab.research.google.com/github/xixiaofinland/blog/blob/main/notebooks/housing_data_inspection.ipynb">▶ Run this notebook on Google Colab</a></p>
+</div>
+</article>
+
+    </main>
+    <footer class="site-footer">
+      <span>© 2026 Xi Xiao</span>
+      <a href="https://xixiaofinland.com/atom.xml">RSS</a>
+      <a href="https://github.com/xixiaofinland/blog">Source</a>
+    </footer>
+    
+
+  </body>
+</html>

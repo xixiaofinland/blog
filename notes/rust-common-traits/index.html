@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Common Traits | Xi Xiao</title>
+    <meta name="description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:title" content="Common Traits | Xi Xiao" />
+    <meta property="og:description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:url" content="https://xixiaofinland.com/notes/rust-common-traits/" />
+    <meta property="og:type" content="article" />
+
+    <link rel="alternate" type="application/atom+xml" title="Xi Xiao" href="https://xixiaofinland.com/atom.xml" />
+    <link rel="stylesheet" href="https://xixiaofinland.com/css/site.css?h=dc459be1555cc266813d" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href="https://xixiaofinland.com">Xi Xiao</a>
+      <nav>
+        <a href="https://xixiaofinland.com/posts/">Posts</a>
+        <a href="https://xixiaofinland.com/books/">Books</a>
+        <a href="https://xixiaofinland.com/notes/" aria-current="page">Notes</a>
+        <a href="https://xixiaofinland.com/services/">Services</a>
+      </nav>
+    </header>
+    <main>
+      
+<article>
+  <header class="article-header">
+    <h1>Common Traits</h1>
+    <p class="meta">
+      <time datetime="2025-03-25">2025-03-25</time>
+      <a href="https://xixiaofinland.com/tags/rust/">#rust</a>
+    </p>
+  </header>
+  <div class="prose"><p>Let's briefly explore some standard library traits to understand their practical
+use.</p>
+<ul>
+<li>Debug</li>
+<li>Display</li>
+<li>Default</li>
+<li>Clone</li>
+<li>Copy</li>
+<li>From/Into</li>
+<li>Eq and PartialEq</li>
+<li>Ord and PartialOrd</li>
+</ul>
+<p>These traits enable a rich set of tools that work seamlessly across many types.
+Let’s look at a few examples to illustrate their usefulness.</p>
+<h2 id="debug">Debug</h2>
+<p>When we build a custom struct, like the <code>Point</code> below, we'd often like to
+display the content to the users. If we <code>println!</code> as below, it doesn't work.
+Click the "run" button in the code below and see what the compiler tells.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="rust"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">struct</span><span style="color: light-dark(#6F42C1, #B392F0);"> Point</span><span> {</span></span>
+<span class="giallo-l"><span>    x</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> i32</span><span>,</span></span>
+<span class="giallo-l"><span>    y</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> i32</span><span>,</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    let</span><span> origin</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#6F42C1, #B392F0);"> Point</span><span> {</span><span> x</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#005CC5, #79B8FF);"> 0</span><span>,</span><span> y</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#005CC5, #79B8FF);"> 0</span><span> }</span><span>;</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">    println!</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">{</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> origin</span><span>)</span><span>;</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> not work</span></span>
+<span class="giallo-l"><span>}</span></span></code></pre>
+<p>The compiler error implies that the <code>Point</code> needs to implement <code>std::fmt::Display</code> in
+order for the line <code>println!("{}", origin)</code> to execute. We will discuss
+<code>Display</code> trait in a minute. Now, we'd like to check the more common trait
+<code>Debug</code>.</p>
+<p>The <code>Debug</code> trait enables us to inspect the content by by allowing types to be
+printed using the <code>{:?}</code> formatter in macros like <code>println!</code>.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="rust"><span class="giallo-l"><span>#</span><span>[</span><span>derive</span><span>(</span><span style="color: light-dark(#6F42C1, #B392F0);">Debug</span><span>)</span><span>]</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">struct</span><span style="color: light-dark(#6F42C1, #B392F0);"> Point</span><span> {</span></span>
+<span class="giallo-l"><span>    x</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> i32</span><span>,</span></span>
+<span class="giallo-l"><span>    y</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> i32</span><span>,</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    let</span><span> origin</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#6F42C1, #B392F0);"> Point</span><span> {</span><span> x</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#005CC5, #79B8FF);"> 0</span><span>,</span><span> y</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#005CC5, #79B8FF);"> 0</span><span> }</span><span>;</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">    println!</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">{</span><span style="color: light-dark(#032F62, #9ECBFF);">:?</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> origin</span><span>)</span><span>;</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> Output: Point { x: 0, y: 0 }</span></span></code></pre>
+<p>As shown in the 1st line, the easist way to implement Debug trait is to derive
+it explicitly with <code>#[derive(Debug)]</code>, and then <code>{:?}</code> works now!</p>
+<h2 id="display">Display</h2>
+<p>Now it's <code>Display</code>. Unlike Debug, the Display trait is for user-facing output.
+Implementing it requires us to define how the type should look when printed.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="rust"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">use</span><span style="color: light-dark(#6F42C1, #B392F0);"> std</span><span style="color: light-dark(#D73A49, #F97583);">::</span><span>fmt</span><span>;</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">struct</span><span style="color: light-dark(#6F42C1, #B392F0);"> Point</span><span> {</span></span>
+<span class="giallo-l"><span>    x</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> i32</span><span>,</span></span>
+<span class="giallo-l"><span>    y</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> i32</span><span>,</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">impl</span><span style="color: light-dark(#6F42C1, #B392F0);"> fmt</span><span style="color: light-dark(#D73A49, #F97583);">::</span><span style="color: light-dark(#6F42C1, #B392F0);">Display</span><span style="color: light-dark(#D73A49, #F97583);"> for</span><span style="color: light-dark(#6F42C1, #B392F0);"> Point</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> fmt</span><span>(</span><span style="color: light-dark(#D73A49, #F97583);">&amp;</span><span style="color: light-dark(#005CC5, #79B8FF);">self</span><span>,</span><span> f</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#D73A49, #F97583);"> &amp;</span><span style="color: light-dark(#D73A49, #F97583);">mut</span><span style="color: light-dark(#6F42C1, #B392F0);"> fmt</span><span style="color: light-dark(#D73A49, #F97583);">::</span><span style="color: light-dark(#6F42C1, #B392F0);">Formatter</span><span>)</span><span style="color: light-dark(#D73A49, #F97583);"> -&gt;</span><span style="color: light-dark(#6F42C1, #B392F0);"> fmt</span><span style="color: light-dark(#D73A49, #F97583);">::</span><span style="color: light-dark(#6F42C1, #B392F0);">Result</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">        write!</span><span>(</span><span>f</span><span>,</span><span style="color: light-dark(#032F62, #9ECBFF);"> &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">(</span><span style="color: light-dark(#032F62, #9ECBFF);">{</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">, </span><span style="color: light-dark(#032F62, #9ECBFF);">{</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">)</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span style="color: light-dark(#005CC5, #79B8FF);"> self</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span>x</span><span>,</span><span style="color: light-dark(#005CC5, #79B8FF);"> self</span><span style="color: light-dark(#D73A49, #F97583);">.</span><span>y</span><span>)</span></span>
+<span class="giallo-l"><span>    }</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    let</span><span> p</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#6F42C1, #B392F0);"> Point</span><span> {</span><span> x</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#005CC5, #79B8FF);"> 3</span><span>,</span><span> y</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#005CC5, #79B8FF);"> 4</span><span> }</span><span>;</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">    println!</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">{</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> p</span><span>)</span><span>;</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> Output: (3, 4)</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span></code></pre>
+<p>You might have noticed that there is no <code>#[derive(Display)]</code> here. This is
+because Rust’s standard library doesn’t provide such a macro, but there are
+external crate like <a rel="external" href="https://crates.io/crates/derive_more">derive_more</a> to get
+this functionality.</p>
+<p>Speaking of <code>Debug</code> v.s. <code>Display</code>, if the type is meant to be readable by
+users, implement <code>Display</code>. If it’s for developers, implement <code>Debug</code>. We can do
+both.</p>
+<h2 id="default">Default</h2>
+<p>The Default trait defines what it means to create a "default" value of a type.
+It is often used when initializing structures with default configurations.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="rust"><span class="giallo-l"><span>#</span><span>[</span><span>derive</span><span>(</span><span style="color: light-dark(#6F42C1, #B392F0);">Debug</span><span>,</span><span style="color: light-dark(#6F42C1, #B392F0);">Default</span><span>)</span><span>]</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">struct</span><span style="color: light-dark(#6F42C1, #B392F0);"> Config</span><span> {</span></span>
+<span class="giallo-l"><span>    debug_mode</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> bool</span><span>,</span></span>
+<span class="giallo-l"><span>    max_connections</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> u32</span><span>,</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    let</span><span> config</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#6F42C1, #B392F0);"> Config</span><span style="color: light-dark(#D73A49, #F97583);">::</span><span style="color: light-dark(#6F42C1, #B392F0);">default</span><span>(</span><span>)</span><span>;</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> All fields set to their default values</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">    println!</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">{</span><span style="color: light-dark(#032F62, #9ECBFF);">:?</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> config</span><span>)</span><span>;</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> Let&#39;s print the content out</span></span>
+<span class="giallo-l"><span>}</span></span></code></pre>
+<p>If you run the code above, the result is <code>Config { debug_mode: false, max_connections: 0 }</code>.</p>
+<p>Let's take a close look at the above code.</p>
+<p>We have derived <code>Debug</code> in
+order to prinln with <code>{:?}</code>. And we have also derived <code>Default</code>. Rust
+allows us to derive <code>Default</code> because both of the two fields (<code>bool</code> and <code>u32</code>)
+have implemented <code>Default</code> trait, with values <em>false</em> and <em>0</em> respectively.</p>
+<p>Be aware that many Rust types do not implement Default. It is
+only implemented when it makes sense to define a "reasonable default value". For
+example, <code>std::fs::File</code>. Opening or creating a file requires a path — no
+default makes sense.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="rust"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">use</span><span style="color: light-dark(#6F42C1, #B392F0);"> std</span><span style="color: light-dark(#D73A49, #F97583);">::</span><span style="color: light-dark(#6F42C1, #B392F0);">fs</span><span style="color: light-dark(#D73A49, #F97583);">::</span><span style="color: light-dark(#6F42C1, #B392F0);">File</span><span>;</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>#</span><span>[</span><span>derive</span><span>(</span><span style="color: light-dark(#6F42C1, #B392F0);">Debug</span><span>,</span><span style="color: light-dark(#6F42C1, #B392F0);"> Default</span><span>)</span><span>]</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">struct</span><span style="color: light-dark(#6F42C1, #B392F0);"> Config</span><span> {</span></span>
+<span class="giallo-l"><span>    debug_mode</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> bool</span><span>,</span></span>
+<span class="giallo-l"><span>    max_connections</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> u32</span><span>,</span></span>
+<span class="giallo-l"><span>    file</span><span style="color: light-dark(#D73A49, #F97583);">:</span><span style="color: light-dark(#6F42C1, #B392F0);"> File</span><span>,</span><span style="color: light-dark(#6A737D, #6A737D);"> //</span><span style="color: light-dark(#6A737D, #6A737D);"> compiler complains here</span></span>
+<span class="giallo-l"><span>}</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">fn</span><span style="color: light-dark(#6F42C1, #B392F0);"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">    let</span><span> config</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span style="color: light-dark(#6F42C1, #B392F0);"> Config</span><span style="color: light-dark(#D73A49, #F97583);">::</span><span style="color: light-dark(#6F42C1, #B392F0);">default</span><span>(</span><span>)</span><span>;</span></span>
+<span class="giallo-l"><span style="color: light-dark(#6F42C1, #B392F0);">    println!</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">{</span><span style="color: light-dark(#032F62, #9ECBFF);">:?</span><span style="color: light-dark(#032F62, #9ECBFF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> config</span><span>)</span><span>;</span></span>
+<span class="giallo-l"><span>}</span></span></code></pre><h2 id="clone-and-copy">Clone and Copy</h2>
+<h2 id="from-into">From/Into</h2>
+<h2 id="eq-and-partialeq">Eq and PartialEq</h2>
+<h2 id="ord-and-partialord">Ord and PartialOrd</h2>
+</div>
+</article>
+
+    </main>
+    <footer class="site-footer">
+      <span>© 2026 Xi Xiao</span>
+      <a href="https://xixiaofinland.com/atom.xml">RSS</a>
+      <a href="https://github.com/xixiaofinland/blog">Source</a>
+    </footer>
+    
+
+  </body>
+</html>

@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Classification | Xi Xiao</title>
+    <meta name="description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:title" content="Classification | Xi Xiao" />
+    <meta property="og:description" content="Notes on AI agents, Salesforce, Rust and books, by Xi Xiao." />
+    <meta property="og:url" content="https://xixiaofinland.com/notes/classification/" />
+    <meta property="og:type" content="article" />
+
+    <link rel="alternate" type="application/atom+xml" title="Xi Xiao" href="https://xixiaofinland.com/atom.xml" />
+    <link rel="stylesheet" href="https://xixiaofinland.com/css/site.css?h=dc459be1555cc266813d" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href="https://xixiaofinland.com">Xi Xiao</a>
+      <nav>
+        <a href="https://xixiaofinland.com/posts/">Posts</a>
+        <a href="https://xixiaofinland.com/books/">Books</a>
+        <a href="https://xixiaofinland.com/notes/" aria-current="page">Notes</a>
+        <a href="https://xixiaofinland.com/services/">Services</a>
+      </nav>
+    </header>
+    <main>
+      
+<article>
+  <header class="article-header">
+    <h1>Classification</h1>
+    <p class="meta">
+      <time datetime="2026-02-16">2026-02-16</time>
+      <a href="https://xixiaofinland.com/tags/ml/">#ml</a>
+    </p>
+  </header>
+  <div class="prose"><blockquote>
+<p>Comparing to regression (predict values), classification has more areas to pay attention to.</p>
+</blockquote>
+<p>In regression, the prediction target is a continuous value, and a single error metric often gives a decent first signal.<br />
+In classification, model quality depends on decision boundaries, class balance, and threshold choices, so evaluation is usually the hard part.<br />
+This thread uses MNIST to show not only how to train classifiers, but how to reason about whether their predictions are trustworthy.</p>
+<hr />
+<h2 id="1-mnist-dataset">1) MNIST dataset</h2>
+<p><strong>MNIST</strong> is used because it's:</p>
+<ul>
+<li>easy to visualize,</li>
+<li>large enough to see realistic evaluation issues,</li>
+<li>naturally supports binary, multiclass, and beyond.</li>
+</ul>
+<p><strong>Why this code matters:</strong> We start with a controlled dataset so you can focus on evaluation logic instead of data cleaning noise.<br />
+<strong>What to look for:</strong> The train/test split and shuffling are critical; without these, later metrics can be misleading.<br />
+<strong>Common trap:</strong> Treating this split pattern as universal. In production, prefer stratified split and time-aware split when data is temporal.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">import</span><span> numpy</span><span style="color: light-dark(#D73A49, #F97583);"> as</span><span> np</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">import</span><span> matplotlib</span><span>.</span><span>pyplot</span><span style="color: light-dark(#D73A49, #F97583);"> as</span><span> plt</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>datasets</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> fetch_openml</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>mnist</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> fetch_openml</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">mnist_784</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> as_frame</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">False</span><span>)</span></span>
+<span class="giallo-l"><span>X</span><span>,</span><span> y</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> mnist</span><span>.</span><span>data</span><span>,</span><span> mnist</span><span>.</span><span>target</span><span>.</span><span>astype</span><span>(</span><span>np</span><span>.</span><span>uint8</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>X_train</span><span>,</span><span> X_test</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> X</span><span>[</span><span>:</span><span style="color: light-dark(#005CC5, #79B8FF);">60000</span><span>]</span><span>,</span><span> X</span><span>[</span><span style="color: light-dark(#005CC5, #79B8FF);">60000</span><span>:</span><span>]</span></span>
+<span class="giallo-l"><span>y_train</span><span>,</span><span> y_test</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> y</span><span>[</span><span>:</span><span style="color: light-dark(#005CC5, #79B8FF);">60000</span><span>]</span><span>,</span><span> y</span><span>[</span><span style="color: light-dark(#005CC5, #79B8FF);">60000</span><span>:</span><span>]</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>shuffle_idx</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> np</span><span>.</span><span>random</span><span>.</span><span>permutation</span><span>(</span><span style="color: light-dark(#005CC5, #79B8FF);">60000</span><span>)</span></span>
+<span class="giallo-l"><span>X_train</span><span>,</span><span> y_train</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> X_train</span><span>[</span><span>shuffle_idx</span><span>]</span><span>,</span><span> y_train</span><span>[</span><span>shuffle_idx</span><span>]</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">def</span><span style="color: light-dark(#6F42C1, #B392F0);"> plot_digit</span><span>(</span><span>image_data</span><span>)</span><span>:</span></span>
+<span class="giallo-l"><span>    image</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> image_data</span><span>.</span><span>reshape</span><span>(</span><span style="color: light-dark(#005CC5, #79B8FF);">28</span><span>,</span><span style="color: light-dark(#005CC5, #79B8FF);"> 28</span><span>)</span></span>
+<span class="giallo-l"><span>    plt</span><span>.</span><span>imshow</span><span>(</span><span>image</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> cmap</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">binary</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>    plt</span><span>.</span><span>axis</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">off</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>plot_digit</span><span>(</span><span>X</span><span>[</span><span style="color: light-dark(#005CC5, #79B8FF);">0</span><span>]</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>show</span><span>(</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="2-training-a-binary-classifier-a-5-detector">2) Training a binary classifier (a “5-detector”)</h2>
+<ul>
+<li><strong>positive class</strong>: “is digit 5”</li>
+<li><strong>negative class</strong>: “not 5”</li>
+</ul>
+<p><strong>Why this code matters:</strong> Binary classification is the simplest setting to learn precision/recall trade-offs.<br />
+<strong>What to look for:</strong> <code>decision_function</code> gives a score for ranking confidence, while <code>predict</code> applies a default threshold to return True/False.<br />
+<strong>Common trap:</strong> Reading decision scores as probabilities. They are margin-like scores, not calibrated probabilities.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>linear_model</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> SGDClassifier</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>y_train_5</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> (</span><span>y_train</span><span style="color: light-dark(#D73A49, #F97583);"> ==</span><span style="color: light-dark(#005CC5, #79B8FF);"> 5</span><span>)</span></span>
+<span class="giallo-l"><span>y_test_5</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> (</span><span>y_test</span><span style="color: light-dark(#D73A49, #F97583);"> ==</span><span style="color: light-dark(#005CC5, #79B8FF);"> 5</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>sgd_clf</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> SGDClassifier</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">random_state</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">42</span><span>)</span></span>
+<span class="giallo-l"><span>sgd_clf</span><span>.</span><span>fit</span><span>(</span><span>X_train</span><span>,</span><span> y_train_5</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>some_digit</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> X</span><span>[</span><span style="color: light-dark(#005CC5, #79B8FF);">0</span><span>]</span></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">print</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Prediction:</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> sgd_clf</span><span>.</span><span>predict</span><span>(</span><span>[</span><span>some_digit</span><span>]</span><span>)</span><span>)</span></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">print</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Decision score:</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span> sgd_clf</span><span>.</span><span>decision_function</span><span>(</span><span>[</span><span>some_digit</span><span>]</span><span>)</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="3-performance-measures-why-accuracy-can-lie">3) Performance measures: why accuracy can lie</h2>
+<p><strong>Why this code matters:</strong> If only ~10% of images are digit 5, a naive model can get high accuracy by mostly predicting “not 5.”<br />
+<strong>What to look for:</strong> Compare SGD accuracy against <code>DummyClassifier</code> baseline. If they are close, your model may not be useful.<br />
+<strong>Common trap:</strong> Celebrating high accuracy without checking class distribution or baseline performance.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>model_selection</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> cross_val_score</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>dummy</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> DummyClassifier</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">print</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">SGD accuracy:</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span></span>
+<span class="giallo-l"><span>      cross_val_score</span><span>(</span><span>sgd_clf</span><span>,</span><span> X_train</span><span>,</span><span> y_train_5</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> cv</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">3</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> scoring</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">accuracy</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>dummy_clf</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> DummyClassifier</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">strategy</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">most_frequent</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">print</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Dummy accuracy:</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span></span>
+<span class="giallo-l"><span>      cross_val_score</span><span>(</span><span>dummy_clf</span><span>,</span><span> X_train</span><span>,</span><span> y_train_5</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> cv</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">3</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> scoring</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">accuracy</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="4-confusion-matrix">4) Confusion matrix</h2>
+<p><strong>Why this code matters:</strong> The confusion matrix is the source of truth behind most classification metrics.<br />
+<strong>What to look for:</strong><br />
+<code>TN</code>: correctly rejected non-5s, <code>FP</code>: wrongly flagged non-5s as 5, <code>FN</code>: missed real 5s, <code>TP</code>: correctly found 5s.<br />
+<strong>Common trap:</strong> Looking only at diagonal totals without considering whether <code>FP</code> or <code>FN</code> is more costly in your use case.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>model_selection</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> cross_val_predict</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>metrics</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> confusion_matrix</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>y_train_pred</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> cross_val_predict</span><span>(</span><span>sgd_clf</span><span>,</span><span> X_train</span><span>,</span><span> y_train_5</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> cv</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">3</span><span>)</span></span>
+<span class="giallo-l"><span>confusion_matrix</span><span>(</span><span>y_train_5</span><span>,</span><span> y_train_pred</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="5-precision-recall-f1">5) Precision, recall, F1</h2>
+<p><strong>Why this code matters:</strong> These metrics let you optimize for the failure mode that matters most.<br />
+<strong>What to look for:</strong><br />
+High precision means fewer false alarms; high recall means fewer misses; F1 balances both when you need a single score.<br />
+<strong>Common trap:</strong> Maximizing F1 by default. In many domains, one error type is far more expensive than the other.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>metrics</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> precision_score</span><span>,</span><span> recall_score</span><span>,</span><span> f1_score</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>precision</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> precision_score</span><span>(</span><span>y_train_5</span><span>,</span><span> y_train_pred</span><span>)</span></span>
+<span class="giallo-l"><span>recall</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> recall_score</span><span>(</span><span>y_train_5</span><span>,</span><span> y_train_pred</span><span>)</span></span>
+<span class="giallo-l"><span>f1</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> f1_score</span><span>(</span><span>y_train_5</span><span>,</span><span> y_train_pred</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>precision</span><span>,</span><span> recall</span><span>,</span><span> f1</span></span></code></pre>
+<hr />
+<h2 id="6-precision-recall-trade-off">6) Precision/Recall trade-off</h2>
+<p><strong>Why this code matters:</strong> Classifiers output scores, and your threshold turns those scores into decisions.<br />
+<strong>What to look for:</strong> As threshold increases, precision usually rises while recall falls. Pick threshold based on product/business cost.<br />
+<strong>Common trap:</strong> Keeping threshold at default 0 without validating if it matches your required precision or recall target.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>metrics</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> precision_recall_curve</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>y_scores</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> cross_val_predict</span><span>(</span></span>
+<span class="giallo-l"><span>    sgd_clf</span><span>,</span><span> X_train</span><span>,</span><span> y_train_5</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    cv</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">3</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    method</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">decision_function</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span></span>
+<span class="giallo-l"><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>precisions</span><span>,</span><span> recalls</span><span>,</span><span> thresholds</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> precision_recall_curve</span><span>(</span></span>
+<span class="giallo-l"><span>    y_train_5</span><span>,</span><span> y_scores</span></span>
+<span class="giallo-l"><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>plot</span><span>(</span><span>thresholds</span><span>,</span><span> precisions</span><span>[</span><span>:</span><span style="color: light-dark(#D73A49, #F97583);">-</span><span style="color: light-dark(#005CC5, #79B8FF);">1</span><span>]</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> label</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">precision</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>plot</span><span>(</span><span>thresholds</span><span>,</span><span> recalls</span><span>[</span><span>:</span><span style="color: light-dark(#D73A49, #F97583);">-</span><span style="color: light-dark(#005CC5, #79B8FF);">1</span><span>]</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> label</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">recall</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>legend</span><span>(</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>xlabel</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">threshold</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>grid</span><span>(</span><span style="color: light-dark(#005CC5, #79B8FF);">True</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>show</span><span>(</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="7-roc-curve">7) ROC curve</h2>
+<p><strong>Why this code matters:</strong> ROC summarizes ranking performance across all thresholds.<br />
+<strong>What to look for:</strong> Curves closer to top-left and larger AUC indicate better separability than random guessing.<br />
+<strong>Common trap:</strong> Using ROC alone on imbalanced data. Precision-Recall curves are often more informative when positives are rare.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>metrics</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> roc_curve</span><span>,</span><span> roc_auc_score</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>fpr</span><span>,</span><span> tpr</span><span>,</span><span> roc_thresholds</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> roc_curve</span><span>(</span><span>y_train_5</span><span>,</span><span> y_scores</span><span>)</span></span>
+<span class="giallo-l"><span>auc</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> roc_auc_score</span><span>(</span><span>y_train_5</span><span>,</span><span> y_scores</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>plot</span><span>(</span><span>fpr</span><span>,</span><span> tpr</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> label</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#D73A49, #F97583);">f</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">SGD (AUC=</span><span style="color: light-dark(#005CC5, #79B8FF);">{</span><span>auc</span><span style="color: light-dark(#D73A49, #F97583);">:.4f</span><span style="color: light-dark(#005CC5, #79B8FF);">}</span><span style="color: light-dark(#032F62, #9ECBFF);">)</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>plot</span><span>(</span><span>[</span><span style="color: light-dark(#005CC5, #79B8FF);">0</span><span>,</span><span style="color: light-dark(#005CC5, #79B8FF);"> 1</span><span>]</span><span>,</span><span> [</span><span style="color: light-dark(#005CC5, #79B8FF);">0</span><span>,</span><span style="color: light-dark(#005CC5, #79B8FF);"> 1</span><span>]</span><span>,</span><span style="color: light-dark(#032F62, #9ECBFF);"> &quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">--</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> label</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">random</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>xlabel</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">FPR</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>ylabel</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">TPR</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>legend</span><span>(</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>grid</span><span>(</span><span style="color: light-dark(#005CC5, #79B8FF);">True</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>show</span><span>(</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="8-random-forest-comparison">8) Random Forest comparison</h2>
+<p><strong>Why this code matters:</strong> Same task, different model family; this checks whether the issue is data-limited or model-limited.<br />
+<strong>What to look for:</strong> Compare <code>auc</code> (SGD) vs <code>auc_forest</code>. Better AUC suggests better ranking quality over thresholds.<br />
+<strong>Common trap:</strong> Comparing models using different validation setups. Keep CV split and metric consistent for fair comparison.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>ensemble</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> RandomForestClassifier</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>forest_clf</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> RandomForestClassifier</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">random_state</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">42</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> n_estimators</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">200</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>y_probas_forest</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> cross_val_predict</span><span>(</span></span>
+<span class="giallo-l"><span>    forest_clf</span><span>,</span></span>
+<span class="giallo-l"><span>    X_train</span><span>,</span></span>
+<span class="giallo-l"><span>    y_train_5</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    cv</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">3</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">    method</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">predict_proba</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span></span>
+<span class="giallo-l"><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>y_scores_forest</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> y_probas_forest</span><span>[</span><span>:</span><span>,</span><span style="color: light-dark(#005CC5, #79B8FF);"> 1</span><span>]</span></span>
+<span class="giallo-l"><span>auc_forest</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> roc_auc_score</span><span>(</span><span>y_train_5</span><span>,</span><span> y_scores_forest</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>auc</span><span>,</span><span> auc_forest</span></span></code></pre>
+<hr />
+<h2 id="9-multiclass-classification">9) Multiclass classification</h2>
+<p><strong>Why this code matters:</strong> Real tasks often require choosing among many labels, not just yes/no.<br />
+<strong>What to look for:</strong> Baseline multiclass accuracy vs scaled-pipeline accuracy; SGD usually benefits from feature scaling.<br />
+<strong>Common trap:</strong> Forgetting to include preprocessing in the cross-validation pipeline, which causes leakage or inconsistent evaluation.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>preprocessing</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> StandardScaler</span></span>
+<span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>pipeline</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> make_pipeline</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>sgd_clf_multi</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> SGDClassifier</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">random_state</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">42</span><span>)</span></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">print</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Multiclass accuracy:</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span></span>
+<span class="giallo-l"><span>      cross_val_score</span><span>(</span><span>sgd_clf_multi</span><span>,</span><span> X_train</span><span>,</span><span> y_train</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">                      cv</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">3</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> scoring</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">accuracy</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>sgd_scaled</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> make_pipeline</span><span>(</span></span>
+<span class="giallo-l"><span>    StandardScaler</span><span>(</span><span>)</span><span>,</span></span>
+<span class="giallo-l"><span>    SGDClassifier</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">random_state</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">42</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> max_iter</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">100</span><span>)</span></span>
+<span class="giallo-l"><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: light-dark(#005CC5, #79B8FF);">print</span><span>(</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Scaled accuracy:</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>,</span></span>
+<span class="giallo-l"><span>      cross_val_score</span><span>(</span><span>sgd_scaled</span><span>,</span><span> X_train</span><span>,</span><span> y_train</span><span>,</span></span>
+<span class="giallo-l"><span style="color: light-dark(#E36209, #FFAB70);">                      cv</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">3</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> scoring</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">accuracy</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="10-error-analysis">10) Error analysis</h2>
+<p><strong>Why this code matters:</strong> A confusion matrix for multiclass reveals <em>where</em> the model struggles, not just <em>how much</em>.<br />
+<strong>What to look for:</strong> Pairs of digits with high confusion (e.g., similar shapes). Those patterns guide targeted improvements.<br />
+<strong>Common trap:</strong> Stopping at one aggregate score instead of diagnosing specific confusion pairs.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>metrics</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> ConfusionMatrixDisplay</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>y_train_pred_multi</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> cross_val_predict</span><span>(</span></span>
+<span class="giallo-l"><span>    sgd_scaled</span><span>,</span><span> X_train</span><span>,</span><span> y_train</span><span>,</span><span style="color: light-dark(#E36209, #FFAB70);"> cv</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#005CC5, #79B8FF);">3</span></span>
+<span class="giallo-l"><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>cm</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> confusion_matrix</span><span>(</span><span>y_train</span><span>,</span><span> y_train_pred_multi</span><span>)</span></span>
+<span class="giallo-l"><span>ConfusionMatrixDisplay</span><span>(</span><span>cm</span><span>)</span><span>.</span><span>plot</span><span>(</span><span style="color: light-dark(#E36209, #FFAB70);">cmap</span><span style="color: light-dark(#D73A49, #F97583);">=</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span style="color: light-dark(#032F62, #9ECBFF);">Blues</span><span style="color: light-dark(#032F62, #9ECBFF);">&quot;</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>show</span><span>(</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="11-multilabel-multioutput">11) Multilabel &amp; Multioutput</h2>
+<h3 id="multilabel">Multilabel</h3>
+<p><strong>Why this code matters:</strong> One sample can have multiple valid labels (not mutually exclusive), which is common in tagging systems.<br />
+<strong>What to look for:</strong> Output has multiple booleans per sample: here, <code>&gt;=7</code> and <code>odd</code> are predicted together.<br />
+<strong>Common trap:</strong> Treating multilabel as multiclass and forcing only one label per sample.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span style="color: light-dark(#D73A49, #F97583);">from</span><span> sklearn</span><span>.</span><span>neighbors</span><span style="color: light-dark(#D73A49, #F97583);"> import</span><span> KNeighborsClassifier</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>y_train_large</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> (</span><span>y_train</span><span style="color: light-dark(#D73A49, #F97583);"> &gt;=</span><span style="color: light-dark(#005CC5, #79B8FF);"> 7</span><span>)</span></span>
+<span class="giallo-l"><span>y_train_odd</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> (</span><span>y_train</span><span style="color: light-dark(#D73A49, #F97583);"> %</span><span style="color: light-dark(#005CC5, #79B8FF);"> 2</span><span style="color: light-dark(#D73A49, #F97583);"> ==</span><span style="color: light-dark(#005CC5, #79B8FF);"> 1</span><span>)</span></span>
+<span class="giallo-l"><span>y_multilabel</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> np</span><span>.</span><span>c_</span><span>[</span><span>y_train_large</span><span>,</span><span> y_train_odd</span><span>]</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>knn_clf</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> KNeighborsClassifier</span><span>(</span><span>)</span></span>
+<span class="giallo-l"><span>knn_clf</span><span>.</span><span>fit</span><span>(</span><span>X_train</span><span>,</span><span> y_multilabel</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>knn_clf</span><span>.</span><span>predict</span><span>(</span><span>[</span><span>some_digit</span><span>]</span><span>)</span></span></code></pre><h3 id="multioutput-denoising">Multioutput (denoising)</h3>
+<p><strong>Why this code matters:</strong> Multioutput predicts multiple targets at once; denoising predicts a whole clean pixel vector.<br />
+<strong>What to look for:</strong> The predicted digit should preserve structure while removing injected random noise.<br />
+<strong>Common trap:</strong> Assuming all classifiers support large multioutput targets efficiently; memory and latency can grow quickly.</p>
+<pre class="giallo" style="color-scheme: light dark; color: light-dark(#24292E, #E1E4E8); background-color: light-dark(#FFFFFF, #24292E);" ><code data-lang="python"><span class="giallo-l"><span>rng</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> np</span><span>.</span><span>random</span><span>.</span><span>RandomState</span><span>(</span><span style="color: light-dark(#005CC5, #79B8FF);">42</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>noise</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> rng</span><span>.</span><span>randint</span><span>(</span><span style="color: light-dark(#005CC5, #79B8FF);">0</span><span>,</span><span style="color: light-dark(#005CC5, #79B8FF);"> 100</span><span>,</span><span> (</span><span style="color: light-dark(#005CC5, #79B8FF);">len</span><span>(</span><span>X_train</span><span>)</span><span>,</span><span style="color: light-dark(#005CC5, #79B8FF);"> 784</span><span>)</span><span>)</span></span>
+<span class="giallo-l"><span>X_train_mod</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> X_train</span><span style="color: light-dark(#D73A49, #F97583);"> +</span><span> noise</span></span>
+<span class="giallo-l"><span>y_train_mod</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> X_train</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>knn_denoise</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> KNeighborsClassifier</span><span>(</span><span>)</span></span>
+<span class="giallo-l"><span>knn_denoise</span><span>.</span><span>fit</span><span>(</span><span>X_train_mod</span><span>,</span><span> y_train_mod</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>clean_digit</span><span style="color: light-dark(#D73A49, #F97583);"> =</span><span> knn_denoise</span><span>.</span><span>predict</span><span>(</span><span>[</span><span>X_train_mod</span><span>[</span><span style="color: light-dark(#005CC5, #79B8FF);">0</span><span>]</span><span>]</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>plot_digit</span><span>(</span><span>clean_digit</span><span>[</span><span style="color: light-dark(#005CC5, #79B8FF);">0</span><span>]</span><span>)</span></span>
+<span class="giallo-l"><span>plt</span><span>.</span><span>show</span><span>(</span><span>)</span></span></code></pre>
+<hr />
+<h2 id="what-we-learned">What we learned</h2>
+<p>Use this as a practical checklist:</p>
+<ol>
+<li>Start with a simple binary slice to understand errors clearly.</li>
+<li>Always compare against a naive baseline before trusting accuracy.</li>
+<li>Inspect confusion matrix before optimizing any single metric.</li>
+<li>Pick precision/recall target based on business cost of FP vs FN.</li>
+<li>Tune threshold intentionally; default threshold is rarely optimal.</li>
+<li>Compare model families under the same validation protocol.</li>
+<li>For multiclass/multilabel tasks, diagnose per-label confusion, not just one aggregate score.</li>
+</ol>
+<hr />
+<p>🔗 <strong>Full runnable notebook:</strong></p>
+<p><a rel="external" href="https://colab.research.google.com/github/xixiaofinland/blog/blob/main/notebooks/classification.ipynb">▶ Run this notebook on Google Colab</a></p>
+</div>
+</article>
+
+    </main>
+    <footer class="site-footer">
+      <span>© 2026 Xi Xiao</span>
+      <a href="https://xixiaofinland.com/atom.xml">RSS</a>
+      <a href="https://github.com/xixiaofinland/blog">Source</a>
+    </footer>
+    
+
+  </body>
+</html>
