@@ -6,12 +6,12 @@
 #   linkedin/<slug>/diagram-N.png rendered mermaid diagrams
 #   linkedin/<slug>/code-N-<lang>.png  syntax-highlighted code images
 #
-# Existing inline images (![](img/...)) become placeholders pointing at their
-# original filename — you upload those separately from src/img/.
+# Existing inline images (![](cover.png)) become placeholders pointing at their
+# original filename and are copied next to article.txt.
 #
 # Usage:
-#   python3 scripts/gen-assets.py src/<article>.md
-#   python3 scripts/gen-assets.py src/<article>.md --no-code  # skip code blocks
+#   python3 scripts/gen-assets.py content/posts/<article>/index.md
+#   python3 scripts/gen-assets.py content/posts/<article>.md --no-code  # skip code blocks
 
 import re
 import sys
@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+
+from md_to_wechat import split_front_matter
 
 FREEZE_FLAGS = [
     "--window",
@@ -66,8 +68,10 @@ def build_linkedin_text(content: str, replacements: list[tuple[str, str]]) -> st
     for old, new in replacements:
         text = text.replace(old, new, 1)
 
-    # Strip frontmatter if present
-    text = re.sub(r"^---\n.*?\n---\n", "", text, flags=re.DOTALL)
+    # The title lives in front matter; LinkedIn wants it back as the first line
+    title, text = split_front_matter(text)
+    if title:
+        text = f"# {title}\n\n{text}"
 
     # Collapse 3+ blank lines to 2
     text = re.sub(r"\n{3,}", "\n\n", text)
@@ -89,7 +93,8 @@ def main() -> None:
         print(f"File not found: {infile}")
         sys.exit(1)
 
-    slug = infile.stem
+    # A post is either <slug>.md or a folder <slug>/index.md with its images
+    slug = infile.parent.name if infile.stem == "index" else infile.stem
     outdir = Path("linkedin") / slug
     outdir.mkdir(parents=True, exist_ok=True)
 

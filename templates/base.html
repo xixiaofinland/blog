@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="{{ lang }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {%- set page_title = config.title %}
+    {%- set page_desc = config.description %}
+    {%- set page_url = config.base_url %}
+    {%- if page %}
+      {%- set page_title = page.title ~ " | " ~ config.title %}
+      {%- set page_url = page.permalink %}
+      {%- if page.description %}{% set page_desc = page.description %}{% endif %}
+    {%- elif section and section.path != "/" %}
+      {%- set page_title = section.title ~ " | " ~ config.title %}
+      {%- set page_url = section.permalink %}
+    {%- elif term %}
+      {%- set page_title = "#" ~ term.name ~ " | " ~ config.title %}
+    {%- endif %}
+    <title>{{ page_title }}</title>
+    <meta name="description" content="{{ page_desc }}" />
+    <meta property="og:title" content="{{ page_title }}" />
+    <meta property="og:description" content="{{ page_desc }}" />
+    <meta property="og:url" content="{{ page_url }}" />
+    <meta property="og:type" content="{% if page %}article{% else %}website{% endif %}" />
+    {%- block og_image %}{% endblock %}
+    <link rel="alternate" type="application/atom+xml" title="{{ config.title }}" href="{{ get_url(path='atom.xml') }}" />
+    <link rel="stylesheet" href="{{ get_url(path='css/site.css', cachebust=true) }}" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href="{{ get_url(path='/') }}">{{ config.title }}</a>
+      <nav>
+        {%- for item in config.extra.nav %}
+        <a href="{{ get_url(path=item.path) }}/"{% if current_path and current_path is starting_with(pat="/" ~ item.path) %} aria-current="page"{% endif %}>{{ item.name }}</a>
+        {%- endfor %}
+      </nav>
+    </header>
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">
+      <span>© {{ now() | date(format="%Y") }} Xi Xiao</span>
+      <a href="{{ get_url(path='atom.xml') }}">RSS</a>
+      <a href="https://github.com/xixiaofinland/blog">Source</a>
+    </footer>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

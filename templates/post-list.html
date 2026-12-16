@@ -1,0 +1,18 @@
+{#- Expects `list_pages` and `show_tags` to be set by the including template. -#}
+<ul class="post-list">
+  {%- for item in list_pages %}
+  <li>
+    <time datetime="{{ item.date }}">{{ item.date | date(format="%Y-%m-%d") }}</time>
+    <span>
+      <a href="{{ item.permalink }}">{{ item.title }}</a>
+      {%- if show_tags and item.taxonomies?.tags %}
+      <span class="tags">
+        {%- for tag in item.taxonomies.tags %}
+        <a href="{{ get_taxonomy_url(kind='tags', name=tag) }}">#{{ tag }}</a>
+        {%- endfor %}
+      </span>
+      {%- endif %}
+    </span>
+  </li>
+  {%- endfor %}
+</ul>

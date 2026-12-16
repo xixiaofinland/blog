@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block og_image %}
+  {%- set cover = "" %}
+  {%- for asset in page.assets %}
+    {%- if not cover and (asset is ending_with(pat=".png") or asset is ending_with(pat=".jpg")) %}{% set_global cover = asset %}{% endif %}
+  {%- endfor %}
+  {%- if cover %}
+    <meta property="og:image" content="{{ get_url(path=cover) }}" />
+  {%- endif %}
+{% endblock %}
+{% block content %}
+<article>
+  <header class="article-header">
+    <h1>{{ page.title }}</h1>
+    {%- if page.date %}
+    <p class="meta">
+      <time datetime="{{ page.date }}">{{ page.date | date(format="%Y-%m-%d") }}</time>
+      {%- if page.taxonomies?.tags %}
+      {%- for tag in page.taxonomies.tags %}
+      <a href="{{ get_taxonomy_url(kind='tags', name=tag) }}">#{{ tag }}</a>
+      {%- endfor %}
+      {%- endif %}
+    </p>
+    {%- endif %}
+  </header>
+  <div class="prose">{{ page.content | safe }}</div>
+</article>
+{% endblock %}
+{% block scripts %}
+{%- if page.content is containing(pat='data-lang="mermaid"') %}
+<script src="{{ get_url(path='js/mermaid.min.js') }}"></script>
+<script src="{{ get_url(path='js/mermaid-init.js') }}"></script>
+{%- endif %}
+{% endblock %}

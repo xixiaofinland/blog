@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ section.title }}</h1>
+{% if section.content %}<div class="section-intro">{{ section.content | safe }}</div>{% endif %}
+{% set list_pages = section.pages %}
+{% set show_tags = true %}
+{% include "post-list.html" %}
+{% endblock %}

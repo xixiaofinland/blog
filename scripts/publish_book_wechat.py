@@ -1,7 +1,7 @@
 """Create a WeChat DRAFT from one book-thread Markdown file.
 
 Usage:
-    WECHAT_TOKEN=... python3 scripts/publish_book_wechat.py --thread src/<book>.md
+    WECHAT_TOKEN=... python3 scripts/publish_book_wechat.py --thread content/books/<book>/index.md
 
 Prints the draft media_id. Review and publish manually in the MP backend.
 Each run creates a NEW draft, so delete superseded ones. Never auto-publishes.
@@ -19,7 +19,7 @@ import wechat_client as wc
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BASE_URL = "https://xixiaofinland.com"
 AUTHOR = "Xi Xiao"
-DEFAULT_COVER = REPO_ROOT / "src" / "img" / "wechat" / "book-cover.png"
+DEFAULT_COVER = REPO_ROOT / "scripts" / "assets" / "book-cover.png"
 
 
 def _book_from_h1(h1: str) -> str:
@@ -29,7 +29,7 @@ def _book_from_h1(h1: str) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--thread", required=True, help="Path to the book thread .md (e.g. src/foo.md)")
+    ap.add_argument("--thread", required=True, help="Path to the book thread .md (e.g. content/books/foo/index.md)")
     args = ap.parse_args()
 
     path = (REPO_ROOT / args.thread).resolve() if not os.path.isabs(args.thread) else Path(args.thread)
@@ -41,16 +41,16 @@ def main() -> int:
     meta = md.parse_metadata(source)
     title, content, images = md.render(source)
 
-    h1 = title  # the raw H1, before any title override
+    h1 = title  # the page title, before any title override
     if meta.get("title"):
         title = meta["title"]
     if not title:
-        print("error: no # H1 title found and no title override", file=sys.stderr)
+        print("error: no front matter title found and no title override", file=sys.stderr)
         return 1
     if len(title) > 64:
         print(
             f"error: title is {len(title)} chars, WeChat limit is 64. "
-            "Shorten the H1 or add 'title:' to the wechat comment.",
+            "Shorten the title or add 'title:' to the wechat comment.",
             file=sys.stderr,
         )
         return 1
@@ -125,8 +125,10 @@ def main() -> int:
         content = content.replace(placeholder, body_url)
         print(f"Body image: {src}")
 
-    slug = path.stem
-    source_url = f"{BASE_URL}/{slug}.html?utm_source=wechat"
+    # Zola serves content/books/foo/index.md (or content/books/foo.md) at /books/foo/
+    rel = path.relative_to(REPO_ROOT / "content").with_suffix("")
+    url_path = rel.parent if rel.name == "index" else rel
+    source_url = f"{BASE_URL}/{url_path.as_posix()}/?utm_source=wechat"
 
     media_id = wc.create_draft(
         token=token,

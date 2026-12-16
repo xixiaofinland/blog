@@ -1,4 +1,4 @@
-name: Deploy mdBook to GitHub Pages
+name: Deploy site to GitHub Pages
 
 on:
   push:
@@ -15,16 +15,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install mdBook
-        run: cargo install mdbook --locked
+      # Follows the latest Zola release on purpose. If a release breaks the
+      # templates, the build fails here and the live site stays as it was.
+      - name: Install latest Zola
+        run: |
+          tag=$(curl -sSfL -o /dev/null -w '%{url_effective}' https://github.com/getzola/zola/releases/latest | sed 's#.*/tag/##')
+          echo "Installing Zola ${tag}"
+          curl -sSfL "https://github.com/getzola/zola/releases/download/${tag}/zola-${tag}-x86_64-unknown-linux-gnu.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin zola
 
-      - name: Build mdBook
-        run: mdbook build
+      - name: Build site
+        run: zola build
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./book
+          publish_dir: ./public
           publish_branch: gh-pages
           cname: xixiaofinland.com

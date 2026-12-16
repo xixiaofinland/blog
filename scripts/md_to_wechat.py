@@ -8,10 +8,14 @@ Also parses the optional metadata comment at the top of a thread:
 
     <!-- wechat: cover: https://.../book.jpg; title: Short override -->
 
-`cover` and `title` are both optional. No comment -> default cover + H1 title.
+`cover` and `title` are both optional. No comment -> default cover + page title.
+
+The page title comes from the YAML front matter (`title:`), which is where Zola
+reads it; a `# H1` in the body is only a fallback.
 """
 
 import html
+import json
 import re
 
 # ── Metadata flag ──────────────────────────────────────────────────────────
@@ -19,6 +23,24 @@ import re
 _COMMENT_RE = re.compile(r"<!--(.*?)-->", re.DOTALL)
 _META_KEYS = {"book", "cover", "title"}
 _IMG_RE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
+_FRONT_MATTER_RE = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+
+
+def split_front_matter(md: str) -> tuple[str, str]:
+    """Return (title, body) with the YAML front matter removed from body.
+
+    Only `title` is read, so this stays a few lines instead of a YAML dependency.
+    """
+    m = _FRONT_MATTER_RE.match(md)
+    if not m:
+        return "", md
+    title = ""
+    for line in m.group(1).splitlines():
+        key, sep, val = line.partition(":")
+        if sep and key == "title":
+            val = val.strip()
+            title = json.loads(val) if val.startswith('"') else val
+    return title, md[m.end():]
 
 
 def first_image(md: str) -> str | None:
@@ -31,7 +53,7 @@ def first_image(md: str) -> str | None:
 
 
 def parse_metadata(md: str) -> dict:
-    """Read flat metadata from HTML comments (all optional, all invisible in mdBook):
+    """Read flat metadata from HTML comments (all optional, all invisible on the site):
 
         <!-- book: Trillion Dollar Coach -->
         <!-- cover: https://example.com/jacket.jpg -->
@@ -86,7 +108,7 @@ def _divider() -> str:
 def _meta(rows: list[str]) -> str:
     """Render the top-of-thread blockquote (rating / medium / language) as a card.
 
-    In mdBook these are ``>`` lines; WeChat has no blockquote, so collect the
+    On the site these are ``>`` lines; WeChat has no blockquote, so collect the
     rows into one warm-toned box that reads as a book's at-a-glance metadata.
     """
     inner = "".join(
@@ -142,14 +164,15 @@ def _inline(text: str) -> str:
 def render(md: str) -> tuple[str, str, list[str]]:
     """Return (title, content_html, image_srcs).
 
-    Title comes from the first H1. `image_srcs` lists the inline body images in
+    Title comes from the front matter, else the first H1. `image_srcs` lists the inline body images in
     document order; the content carries an ``img_placeholder(i)`` marker for
     each, which the publish step swaps for the uploaded WeChat URL.
     """
+    fm_title, md = split_front_matter(md)
     body = _COMMENT_RE.sub("", md)
     lines = body.splitlines()
 
-    title = ""
+    title = _inline(fm_title) if fm_title else ""
     blocks: list[str] = []
     para: list[str] = []
     meta: list[str] = []

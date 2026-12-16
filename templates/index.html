@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="intro">{{ section.content | safe }}</section>
+
+{% set posts = get_section(path="posts/_index.md") %}
+<section>
+  <h2>Latest posts</h2>
+  {% set list_pages = posts.pages[:8] %}
+  {% set show_tags = false %}
+  {% include "post-list.html" %}
+  <a class="more" href="{{ posts.permalink }}">All {{ posts.pages | length }} posts →</a>
+</section>
+
+{% set books = get_section(path="books/_index.md") %}
+<section>
+  <h2>Books</h2>
+  {% set list_pages = books.pages[:4] %}
+  {% include "post-list.html" %}
+  <a class="more" href="{{ books.permalink }}">All book notes →</a>
+</section>
+
+{% set notes = get_section(path="notes/_index.md") %}
+<section>
+  <h2>Notes</h2>
+  {% set list_pages = notes.pages[:4] %}
+  {% set show_tags = true %}
+  {% include "post-list.html" %}
+  <a class="more" href="{{ notes.permalink }}">All {{ notes.pages | length }} notes →</a>
+</section>
+{% endblock %}

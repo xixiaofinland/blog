@@ -17,7 +17,7 @@ Single-context repo:
 /
 ├── CONTEXT.md
 ├── docs/adr/
-└── src/
+└── content/
 ```
 
 ## Use the glossary's vocabulary

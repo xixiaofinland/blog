@@ -1,18 +1,22 @@
 # WeChat book-thread drafts
 
-Turn a book thread in `src/` into a WeChat Official Account (公众号) **draft**.
+Turn a book thread in `content/books/` into a WeChat Official Account (公众号) **draft**.
 It never publishes: you approve every draft by hand in the MP backend. Same
 draft-only pattern as viikkoja.
 
 ## Flow
 
-1. Write and commit a book thread `src/<book>.md`.
+1. Write and commit a book thread `content/books/<book>/index.md`. The title
+   lives in the front matter (`title:`), not in a `# H1`.
 2. Show the book cover in the thread with a normal Markdown image near the top.
    The **same image becomes the WeChat draft cover**, so you set it once and it
    works in both places:
 
    ```markdown
-   # Trillion Dollar Coach: The Ruler I Didn't Know I Was Missing
+   ---
+   title: "Trillion Dollar Coach: The Ruler I Didn't Know I Was Missing"
+   date: 2026-06-28
+   ---
 
    > **Rating** ★★★★☆
    > **Read on** Audiobook · Libby
@@ -20,16 +24,16 @@ draft-only pattern as viikkoja.
 
    _Eric Schmidt, Jonathan Rosenberg, Alan Eagle_
 
-   ![Trillion Dollar Coach book cover](img/trillion-dollar-coach/cover.jpg)
+   ![Trillion Dollar Coach book cover](cover.jpg)
 
    First paragraph...
    ```
 
-   The image can be a committed local file (`img/<slug>/cover.jpg`, renders in
+   The image can be a committed local file (`cover.jpg` next to `index.md`, renders in
    the blog and is uploaded to WeChat) or a remote URL. It doubles as the WeChat
    draft cover (the card thumbnail).
 
-   **At-a-glance metadata card.** The `>` blockquote right under the H1 becomes
+   **At-a-glance metadata card.** The `>` blockquote at the top of the page becomes
    a warm-toned metadata box in the WeChat draft and a normal blockquote in the
    blog. Use it for rating, where you read it (Kindle / paper / audiobook + app),
    and the thread's language. Labels match the thread language (`推荐` / `读于` /
@@ -46,7 +50,7 @@ draft-only pattern as viikkoja.
    H2 for the top-level beats.
 
    **Inline images carry through to the draft.** Every standalone Markdown image
-   in the thread (`![alt](img/<slug>/pic.jpg)`, one per line) is uploaded and
+   in the thread (`![alt](pic.jpg)`, one per line) is uploaded and
    embedded in the WeChat body at the same spot it sits in the blog. The first
    image renders in-body at its markdown position, so it is not additionally
    pinned to the top. If the thread has no inline image at all (cover came from
@@ -58,31 +62,31 @@ draft-only pattern as viikkoja.
 
    ```bash
    curl -sL "https://covers.openlibrary.org/b/id/<cover_id>-L.jpg" \
-     -o src/img/<slug>/cover.jpg
+     -o content/books/<slug>/cover.jpg
    ```
 
    **Cover resolution order** (first match wins):
    1. `<!-- cover: https://... -->` metadata comment (explicit override)
    2. first inline Markdown image in the thread (the recommended path above)
    3. Open Library lookup by book title: `<!-- book: Exact Title -->`, or if that
-      comment is absent, the H1 text before the first colon
-   4. default `src/img/wechat/book-cover.png` (the channel icon)
+      comment is absent, the title text before the first colon
+   4. default `scripts/assets/book-cover.png` (the channel icon)
 
    Optional metadata comments (invisible in the rendered blog):
    - `<!-- cover: URL -->` force a specific cover image.
    - `<!-- book: Exact Title -->` book title for the Open Library fallback, when
-     no inline image is present and the H1 is not a clean title.
-   - `<!-- title: Shorter Title -->` WeChat article title, when the H1 exceeds
+     no inline image is present and the title is not a clean book name.
+   - `<!-- title: Shorter Title -->` WeChat article title, when the title exceeds
      WeChat's 64-char limit.
 
    For Chinese books (often missing from Open Library) just commit a local cover
    image, or paste a 豆瓣 image URL in `<!-- cover: ... -->`.
 
    **Adding images while drafting.** Every standalone Markdown image line
-   (`![alt](img/<slug>/pic.jpg)`, one per line) flows into the WeChat body at the
+   (`![alt](pic.jpg)`, one per line) flows into the WeChat body at the
    same spot, so the convenient loop is:
    - While writing, mark each spot an image belongs with a comment marker.
-     mdBook ignores it, so the blog still builds and it acts as a to-do:
+     Zola ignores it, so the blog still builds and it acts as a to-do:
 
      ```markdown
      Some paragraph about the ruler.
@@ -92,23 +96,23 @@ draft-only pattern as viikkoja.
      Why it matters...
      ```
 
-   - Get the file onto disk (save/screenshot into `src/img/<slug>/`, drop it in
+   - Get the file onto disk (save/screenshot into `content/books/<slug>/`, drop it in
      `~/Downloads`, or, for a web image, just use its URL), then say where it
      goes ("the screenshot in Downloads goes at the first IMG marker").
    - The `<!-- IMG: ... -->` marker is replaced with a real
-     `![alt](img/<slug>/name.ext)` link. Commit the image so CI can read it;
+     `![alt](name.ext)` link. Commit the image so CI can read it;
      remote URLs are downloaded and re-uploaded to WeChat.
 
 3. Trigger the draft (locally or in CI):
 
    ```bash
-   gh workflow run wechat-books.yml -f thread=src/<book>.md
+   gh workflow run wechat-books.yml -f thread=content/books/<book>/index.md
    ```
 
    or run it directly:
 
    ```bash
-   WECHAT_TOKEN=... python3 scripts/publish_book_wechat.py --thread src/<book>.md
+   WECHAT_TOKEN=... python3 scripts/publish_book_wechat.py --thread content/books/<book>/index.md
    ```
 
 4. Open <https://mp.weixin.qq.com>, review the draft, click Publish.

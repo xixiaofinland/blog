@@ -1,0 +1,27 @@
+base_url = "https://xixiaofinland.com"
+title = "Xi Xiao"
+description = "Notes on AI agents, Salesforce, Rust and books, by Xi Xiao."
+default_language = "en"
+author = "Xi Xiao"
+
+compile_sass = false
+build_search_index = false
+generate_feeds = true
+feed_filenames = ["atom.xml"]
+taxonomies = [{ name = "tags" }]
+
+[markdown]
+smart_punctuation = false
+insert_anchor_links = "none"
+
+[markdown.highlighting]
+light_theme = "github-light"
+dark_theme = "github-dark"
+
+[extra]
+nav = [
+  { name = "Posts", path = "posts" },
+  { name = "Books", path = "books" },
+  { name = "Notes", path = "notes" },
+  { name = "Services", path = "services" },
+]
