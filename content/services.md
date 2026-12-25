@@ -1,5 +1,7 @@
 ---
 title: "Services I Offer"
+# Old mdBook address, still linked from LinkedIn and sent messages.
+aliases: ["services.html"]
 ---
 
 You have a Salesforce org that needs to grow. Or an LLM idea that has to survive production. Or a dev team that wants to use AI without losing control of the code.
@@ -60,6 +62,6 @@ Tell me the problem. Two or three lines is enough.
 
 - LinkedIn: [message me](https://www.linkedin.com/in/xixiaofinland/)
 - Email: xi.xiao007@gmail.com
-- CV: [PDF](cv.pdf)
+- CV: [PDF](/cv.pdf)
 
 I reply within a day or two.
