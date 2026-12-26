@@ -6,7 +6,7 @@ aliases: ["services.html"]
 
 You have a Salesforce org that needs to grow. Or an LLM idea that has to survive production. Or a Salesforce team that wants to code with AI without losing control of the code.
 
-I'm Xi, a freelance consultant in Finland. I have about ten years on the Salesforce platform, with clients like Elisa, Stockmann and F-Secure. I work through my own company, VigorMinds Oy, and I'm open to new engagements.
+I'm Xi, a consultant in Finland. I have about ten years on the Salesforce platform, with clients like Elisa, Stockmann and F-Secure. I work through VigorMinds Oy, and I'm open to new engagements.
 
 ## What I can do for you
 
