@@ -36,11 +36,15 @@ Proof: three Anthropic certifications, including [Claude Certified Architect –
 
 On the prototype side, I built a vision agent on Azure that prices used musical instruments from photos.
 
-### AI coding workflows for dev teams
+### AI coding for your dev team
 
-Your developers already use Claude Code or Codex. Results vary wildly from person to person.
+Your developers already use coding agents. Results vary from person to person, and nobody is sure the code is good.
 
-I help teams set up the loop, the guardrails and the habits that make agentic coding repeatable. Start with [Build a Minimal LLM Code Agent](@/posts/ai-minimal-agent/index.md) to see how I think about it.
+I set it up with your team in one repo: shared rules, a check before merge, and two real tickets done together. Four weeks, fixed scope. You keep the rules, the checks and a short document.
+
+First step: a free one-hour call. You show me one repo and how a ticket moves through it today. I tell you what I would change first.
+
+I run this on my own projects every day. Agents pick up tickets and open pull requests on three of my repos without me watching, inside a sandbox with limited permissions. I wrote down how the loop works in [Build a Minimal LLM Code Agent](@/posts/ai-minimal-agent/index.md).
 
 ## How I work
 
