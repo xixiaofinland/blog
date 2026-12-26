@@ -4,7 +4,7 @@ title: "Services I Offer"
 aliases: ["services.html"]
 ---
 
-You have a Salesforce org that needs to grow. Or an LLM idea that has to survive production. Or a dev team that wants to use AI without losing control of the code.
+You have a Salesforce org that needs to grow. Or an LLM idea that has to survive production. Or a Salesforce team that wants to code with AI without losing control of the code.
 
 I'm Xi, a freelance consultant in Finland. I have about ten years on the Salesforce platform, with clients like Elisa, Stockmann and F-Secure. I work through my own company, VigorMinds Oy, and I'm open to new engagements.
 
@@ -17,6 +17,18 @@ Your org has years of layers. Nobody wants to touch the old Apex.
 I design and build the solution, not just the ticket. Apex, LWC, integrations (Kafka, Jira, REST), data migration from a legacy CRM, DevOps pipelines, second-generation packages, and cleanup of legacy code.
 
 Proof: five Salesforce certifications, including Sharing and Visibility Designer and Development Lifecycle and Deployment Designer. I also build the tools I use: [sf.nvim](https://github.com/xixiaofinland/sf.nvim) and [afmt](https://github.com/xixiaofinland/afmt), an Apex formatter.
+
+### AI coding for Salesforce development
+
+Your Salesforce developers already use coding agents. Results vary from person to person, and nobody is sure the Apex is good.
+
+I hold AI to one rule: the code is correct and does what was asked. So the agent checks how your org is really set up before it writes anything.
+
+I set this up with your team in one Salesforce repo: shared rules, a check before merge, and two real tickets done together. Four weeks, fixed scope. You keep the rules, the checks and a short document.
+
+First step: a free one-hour call. You show me one repo and how a ticket moves from request to deployment today. I tell you what I would change first.
+
+I also run agents on my own products every day, outside Salesforce. They pick up tickets and open pull requests on three of my repos without me watching, inside a sandbox with limited permissions. I wrote down how the loop works in [Build a Minimal LLM Code Agent](@/posts/ai-minimal-agent/index.md).
 
 ### Salesforce meets AI
 
@@ -35,16 +47,6 @@ I also run [Viikkoja.fi](https://viikkoja.fi). It summarizes Finnish news into C
 Proof: three Anthropic certifications, including [Claude Certified Architect – Professional](https://www.credly.com/badges/043967cb-c2b0-4830-81d2-67673baf963d). Here is [what I learned getting all three](https://www.linkedin.com/pulse/three-tech-claude-certs-one-month-xi-xiao-bydvf/).
 
 On the prototype side, I built a vision agent on Azure that prices used musical instruments from photos.
-
-### AI coding for your dev team
-
-Your developers already use coding agents. Results vary from person to person, and nobody is sure the code is good.
-
-I set it up with your team in one repo: shared rules, a check before merge, and two real tickets done together. Four weeks, fixed scope. You keep the rules, the checks and a short document.
-
-First step: a free one-hour call. You show me one repo and how a ticket moves through it today. I tell you what I would change first.
-
-I run this on my own projects every day. Agents pick up tickets and open pull requests on three of my repos without me watching, inside a sandbox with limited permissions. I wrote down how the loop works in [Build a Minimal LLM Code Agent](@/posts/ai-minimal-agent/index.md).
 
 ## How I work
 
