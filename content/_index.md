@@ -2,7 +2,7 @@
 title: "Xi Xiao"
 ---
 
-Hi there! I am Xi, a software engineer in Finland.
+Hi there! I am Xi, a freelance Salesforce consultant in Finland. I work on agentic coding for Salesforce teams.
 
 [LinkedIn](https://www.linkedin.com/in/xixiaofinland/) ·
 [GitHub](https://github.com/xixiaofinland) ·
