@@ -16,9 +16,7 @@ Your developers already use coding agents. Results vary from person to person, a
 
 Writing code is only one step. I bring AI into the whole workflow: taking in requirements, creating and updating tickets, writing Apex and LWC, and reviewing it. When the agent makes a mistake, we fix the workflow, so it doesn't happen again.
 
-I set this up with your team in one Salesforce repo: shared rules, a check before merge, and two real tickets done together. Four weeks, fixed scope. You keep the rules, the checks and a short document.
-
-First step: a free one-hour call. You show me one repo and how a ticket moves from request to deployment today. I tell you what I would change first.
+I set this up with your team in one Salesforce repo: shared rules, a check before merge, and two real tickets done together. You keep the rules, the checks and a short document.
 
 ### Salesforce development and architecture, done with AI
 
